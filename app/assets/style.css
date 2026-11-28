@@ -1,0 +1,349 @@
+/* ============================================================================
+   0. TIPOGRAFÍA EXTERNA (Inter — estilo fintech limpio con fallback local)
+   ============================================================================ */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* ============================================================================
+   1. VARIABLES GLOBALES (:root)
+      --> Cambia aquí colores, anchos o bordes y se actualiza TODA la web.
+   ============================================================================ */
+:root {
+    /* Paleta corporativa */
+    --primary-dark: #0F172A;      /* Azul marino muy oscuro (cabecera y títulos) */
+    --primary-mid: #1E293B;       /* Azul pizarra (degradado de cabecera) */
+    --accent: #2563EB;            /* Azul brillante (botones, badges, foco) */
+    --accent-hover: #1D4ED8;      /* Azul más oscuro al pasar el ratón */
+
+    /* Fondos y bordes */
+    --bg-page: #F1F5F9;           /* Fondo gris claro de toda la página */
+    --bg-card: #FFFFFF;           /* Fondo blanco de cada tarjeta */
+    --bg-subtle: #F8FAFC;         /* Fondo gris ultra suave (pastillas de ratios) */
+    --border-color: #E2E8F0;      /* Borde fino de tarjetas e inputs */
+
+    /* Textos */
+    --text-main: #0F172A;         /* Texto principal */
+    --text-muted: #64748B;        /* Subtítulos y ayudas */
+
+    /* Semáforo de decisión */
+    --approve: #059669;           /* Verde aprobar */
+    --approve-bg: #ECFDF5;        /* Fondo verde suave */
+    --reject: #DC2626;            /* Rojo denegar */
+    --reject-bg: #FEF2F2;         /* Fondo rojo suave */
+
+    /* Geometría y profundidad */
+    --container-max-width: 920px; /* Ancho de la columna central */
+    --radius-card: 14px;          /* Redondeo de tarjetas */
+    --radius-input: 8px;          /* Redondeo de campos y botón */
+    --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.05);
+    --shadow-hover: 0 8px 24px rgba(37, 99, 235, 0.22);
+}
+
+/* ============================================================================
+   2. BASE Y CONTENEDOR VERTICAL CENTRADO
+   ============================================================================ */
+body {
+    background-color: var(--bg-page);
+    color: var(--text-main);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+
+.page-wrapper {
+    max-width: var(--container-max-width);
+    margin: 0 auto;               /* Centra el bloque horizontalmente */
+    padding: 2rem 1.25rem 4rem;   /* Espacio arriba, laterales y abajo */
+}
+
+/* ============================================================================
+   3. CABECERA PRINCIPAL (HERO)
+   ============================================================================ */
+.hero-header {
+    background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-mid) 100%);
+    color: #FFFFFF;
+    border-radius: var(--radius-card);
+    padding: 2rem 2.25rem;
+    margin-bottom: 1.75rem;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+}
+
+.hero-badge {
+    display: inline-block;
+    background-color: rgba(37, 99, 235, 0.28);
+    border: 1px solid rgba(147, 197, 253, 0.45);
+    color: #BFDBFE;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 0.28rem 0.75rem;
+    border-radius: 999px;
+    margin-bottom: 0.85rem;
+}
+
+.hero-title {
+    font-size: 1.85rem;
+    font-weight: 700;
+    margin-bottom: 0.45rem;
+    letter-spacing: -0.02em;
+}
+
+.hero-subtitle {
+    color: #CBD5E1;
+    font-size: 0.95rem;
+    margin-bottom: 0;
+    line-height: 1.5;
+}
+
+/* ============================================================================
+   4. TARJETAS DE PASOS (FLUJO DE SCROLL)
+   ============================================================================ */
+.step-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-card);
+    padding: 1.6rem 1.85rem;
+    margin-bottom: 1.25rem;       /* Separación entre cada paso */
+    box-shadow: var(--shadow-card);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.step-card:hover {
+    border-color: #CBD5E1;
+}
+
+.step-header {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.step-badge {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: var(--accent);
+    color: #FFFFFF;
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.step-title {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin: 0;
+}
+
+.step-desc {
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    margin: 0.1rem 0 0 0;
+}
+
+/* ============================================================================
+   5. CAMPOS DE FORMULARIO (INPUTS, DROPDOWNS, CHECKBOXES Y SLIDER)
+   ============================================================================ */
+.form-label {
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 0.35rem;
+}
+
+.form-control {
+    border-radius: var(--radius-input);
+    border: 1px solid #CBD5E1;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.92rem;
+    color: var(--text-main);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.form-control:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+
+/* Compatibilidad visual para dcc.Dropdown (Dash 2.x y 3.x) */
+.Select-control,
+.dash-dropdown {
+    border-radius: var(--radius-input) !important;
+    border-color: #CBD5E1 !important;
+    min-height: 39px;
+    font-size: 0.92rem;
+}
+
+.form-check-label {
+    font-size: 0.88rem;
+    color: #334155;
+    font-weight: 500;
+}
+
+/* Color corporativo para el slider de umbral */
+.rc-slider-track {
+    background-color: var(--accent) !important;
+    height: 6px !important;
+}
+
+.rc-slider-rail {
+    height: 6px !important;
+    background-color: #E2E8F0 !important;
+}
+
+.rc-slider-handle {
+    border: 2px solid var(--accent) !important;
+    background-color: #FFFFFF !important;
+    width: 18px !important;
+    height: 18px !important;
+    margin-top: -6px !important;
+}
+
+/* ============================================================================
+   6. BOTÓN PRINCIPAL DE ANÁLISIS
+   ============================================================================ */
+.analyze-btn.btn {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+    border: none;
+    border-radius: var(--radius-input);
+    padding: 0.9rem 1.5rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    width: 100%;
+    color: #FFFFFF;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+.analyze-btn.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-hover);
+    filter: brightness(1.04);
+}
+
+.analyze-btn.btn:active {
+    transform: translateY(0);
+}
+
+/* ============================================================================
+   7. BLOQUE DE RESULTADOS (DEBAJO DEL BOTÓN)
+   ============================================================================ */
+.results-wrapper {
+    margin-top: 2rem;
+    animation: fadeInUp 0.35s ease-out;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(12px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.results-divider-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+/* Tarjetas KPI (PD, Umbral, Decisión) */
+.kpi-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-top: 4px solid var(--accent);
+    border-radius: var(--radius-card);
+    padding: 1.25rem 1rem;
+    text-align: center;
+    box-shadow: var(--shadow-card);
+    height: 100%;
+}
+
+.kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+    margin-bottom: 0.4rem;
+}
+
+.kpi-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin: 0;
+}
+
+/* Variantes dinámicas de la tarjeta de decisión */
+.kpi-card.decision-approve {
+    border-top-color: var(--approve);
+    background-color: var(--approve-bg);
+}
+
+.kpi-card.decision-approve .kpi-value {
+    color: var(--approve);
+}
+
+.kpi-card.decision-reject {
+    border-top-color: var(--reject);
+    background-color: var(--reject-bg);
+}
+
+.kpi-card.decision-reject .kpi-value {
+    color: var(--reject);
+}
+
+/* Pastillas de ratios financieros */
+.ratio-pill {
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.75rem 0.9rem;
+    text-align: center;
+}
+
+.ratio-pill-label {
+    display: block;
+    font-size: 0.76rem;
+    color: var(--text-muted);
+    margin-bottom: 0.2rem;
+}
+
+.ratio-pill-value {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+}
+
+/* ============================================================================
+   8. ADAPTACIÓN A MÓVILES
+   ============================================================================ */
+@media (max-width: 768px) {
+    .page-wrapper {
+        padding: 1rem 0.75rem 3rem;
+    }
+    .hero-header {
+        padding: 1.5rem 1.25rem;
+    }
+    .hero-title {
+        font-size: 1.45rem;
+    }
+    .step-card {
+        padding: 1.25rem 1.1rem;
+    }
+}
