@@ -196,14 +196,14 @@ app.layout = html.Div(
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Ingresos anuales"), dbc.Input(id="in-income", type="number", value=DEFAULTS["AMT_INCOME_TOTAL"], min=1000, step=5000)], md=6, className="mb-3"),
-                        dbc.Col([dbc.Label("Importe del crédito solicitado"), dbc.Input(id="in-credit", type="number", value=DEFAULTS["AMT_CREDIT"], min=1000, step=10000)], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Ingresos anuales"), dbc.Input(id="in-income", type="number", value=DEFAULTS["AMT_INCOME_TOTAL"], min=1000, step="any")], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Importe del crédito solicitado"), dbc.Input(id="in-credit", type="number", value=DEFAULTS["AMT_CREDIT"], min=1000, step="any")], md=6, className="mb-3"),
                     ]
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Cuota anual estimada"), dbc.Input(id="in-annuity", type="number", value=DEFAULTS["AMT_ANNUITY"], min=500, step=1000)], md=6, className="mb-3"),
-                        dbc.Col([dbc.Label("Precio del bien financiado"), dbc.Input(id="in-goods", type="number", value=DEFAULTS["AMT_GOODS_PRICE"], min=1000, step=10000)], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Cuota anual estimada"), dbc.Input(id="in-annuity", type="number", value=DEFAULTS["AMT_ANNUITY"], min=500, step="any")], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Precio del bien financiado"), dbc.Input(id="in-goods", type="number", value=DEFAULTS["AMT_GOODS_PRICE"], min=1000, step="any")], md=6, className="mb-3"),
                     ]
                 ),
                 dbc.Row(
@@ -252,15 +252,31 @@ app.layout = html.Div(
                 dbc.Row(
                     [
                         dbc.Col([dbc.Label("Edad (años)"), dbc.Input(id="in-age", type="number", value=DEFAULTS["AGE_YEARS"], min=18, max=80, step=1)], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Antigüedad laboral (años)"), dbc.Input(id="in-emp", type="number", value=DEFAULTS["YEARS_EMPLOYED"], min=0, max=50, step=0.5)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Antigüedad laboral (años)"), dbc.Input(id="in-emp", type="number", value=DEFAULTS["YEARS_EMPLOYED"], min=0, max=50, step=1)], md=4, className="mb-3"),
                         dbc.Col([dbc.Label("Número de hijos"), dbc.Input(id="in-children", type="number", value=DEFAULTS["CNT_CHILDREN"], min=0, max=10, step=1)], md=4, className="mb-3"),
                     ]
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Años desde emisión del DNI"), dbc.Input(id="in-id-pub", type="number", value=DEFAULTS["YEARS_ID_PUBLISH"], min=0, max=25, step=0.5)], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Años desde cambio de móvil"), dbc.Input(id="in-phone", type="number", value=DEFAULTS["YEARS_LAST_PHONE_CHANGE"], min=0, max=15, step=0.5)], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Rating de zona (1 mejor - 3 peor)"), dbc.Input(id="in-region", type="number", value=DEFAULTS["REGION_RATING_CLIENT_W_CITY"], min=1, max=3, step=1)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Años desde la última emisión del DNI"), dbc.Input(id="in-id-pub", type="number", value=DEFAULTS["YEARS_ID_PUBLISH"], min=0, max=25, step=1)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Años desde el último cambio de móvil"), dbc.Input(id="in-phone", type="number", value=DEFAULTS["YEARS_LAST_PHONE_CHANGE"], min=0, max=15, step=1)], md=4, className="mb-3"),
+                        dbc.Col(
+                            [
+                                dbc.Label("Rating de zona (1 mejor - 3 peor)"),
+                                dcc.Dropdown(
+                                    id="in-region",
+                                    options=[
+                                        {"label": "1 - Zona de menor riesgo", "value": 1},
+                                        {"label": "2 - Zona de riesgo medio", "value": 2},
+                                        {"label": "3 - Zona de mayor riesgo", "value": 3},
+                                    ],
+                                    value=DEFAULTS["REGION_RATING_CLIENT_W_CITY"],
+                                    clearable=False,
+                                ),
+                            ],
+                            md=4,
+                            className="mb-3",
+                        ),
                     ]
                 ),
                 dbc.Row(
