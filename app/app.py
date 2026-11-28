@@ -6,7 +6,7 @@ import pandas as pd
 import shap
 import plotly.graph_objects as go
 import dash
-from dash import dcc, html, Input, Output, State
+from dash import dcc, html, Input, Output, State, no_update
 import dash_bootstrap_components as dbc
 
 from app.features import (
@@ -17,7 +17,7 @@ from app.features import (
 )
 
 # ==============================================================================
-# 1. CARGA DEL ARTEFACTO ENTRENADO Y DEL EXPLAINER SHAP UNA SOLA VEZ AL INICIO
+# 1. CARGA DEL ARTEFACTO ENTRENADO Y DEL EXPLAINER SHAP
 # ==============================================================================
 APP_DIR = Path(__file__).resolve().parent
 ARTIFACT_PATH = APP_DIR / "artifacts" / "xgb_credit_risk.joblib"
@@ -41,7 +41,6 @@ EXPLAINER = shap.TreeExplainer(XGB_MODEL)
 
 
 def map_to_original_feature(encoded_col: str) -> str:
-    """Asocia cada columna One-Hot con su variable original para explicaciones SHAP limpias."""
     if encoded_col in NUM_FEATURES:
         return encoded_col
     for cat in CAT_FEATURES:
@@ -54,7 +53,6 @@ ORIG_FEATURE_MAP = [map_to_original_feature(c) for c in ENCODED_NAMES]
 
 
 def format_feature_value(feat: str, val) -> str:
-    """Formatea el valor real del solicitante para mostrarlo en la etiqueta del Waterfall."""
     if pd.isna(val):
         return "Sin dato (NaN)"
     if feat in ("AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY"):
@@ -71,20 +69,13 @@ def format_feature_value(feat: str, val) -> str:
 
 
 def build_shap_waterfall(applicant_df: pd.DataFrame, prob_default: float) -> go.Figure:
-    """Calcula TreeSHAP, agrupa One-Hot por variable original y construye un Waterfall interactivo."""
     X_proc = PREPROCESSOR.transform(applicant_df)
     shap_raw = np.asarray(EXPLAINER.shap_values(X_proc)).reshape(-1)
     base_val = float(np.asarray(EXPLAINER.expected_value).reshape(-1)[0])
 
-    # Suma exacta con signo por variable original (propiedad aditiva de SHAP)
-    grouped = (
-        pd.Series(shap_raw)
-        .groupby(ORIG_FEATURE_MAP)
-        .sum()
-    )
-
-    # Ordenar por impacto absoluto y mostrar Top 10 + resto agrupado para mantener legibilidad
+    grouped = pd.Series(shap_raw).groupby(ORIG_FEATURE_MAP).sum()
     ordered = grouped.reindex(grouped.abs().sort_values(ascending=False).index)
+
     top_n = 10
     top_contrib = ordered.iloc[:top_n]
     others_sum = float(ordered.iloc[top_n:].sum())
@@ -114,7 +105,6 @@ def build_shap_waterfall(applicant_df: pd.DataFrame, prob_default: float) -> go.
     values.append(0.0)
     texts.append(f"{final_log_odds:+.2f}")
 
-    # Invertimos el orden para leer de arriba (base) hacia abajo (score final)
     fig = go.Figure(
         go.Waterfall(
             orientation="h",
@@ -124,19 +114,20 @@ def build_shap_waterfall(applicant_df: pd.DataFrame, prob_default: float) -> go.
             text=texts[::-1],
             textposition="outside",
             connector={"line": {"color": "#CBD5E1", "width": 1}},
-            increasing={"marker": {"color": "#D64550"}},  # Sube el riesgo de impago
-            decreasing={"marker": {"color": "#2E86AB"}},  # Reduce el riesgo de impago
-            totals={"marker": {"color": "#1E293B"}},
+            increasing={"marker": {"color": "#DC2626"}},
+            decreasing={"marker": {"color": "#2563EB"}},
+            totals={"marker": {"color": "#0F172A"}},
         )
     )
 
     fig.update_layout(
-        title="Explicación Local SHAP (Impacto en log-odds de Default)",
-        xaxis_title="Contribución en log-odds (Rojo = aumenta riesgo | Azul = reduce riesgo)",
+        title="Explicación Local SHAP (Contribución de cada variable al riesgo)",
+        xaxis_title="Impacto en log-odds (Rojo = aumenta riesgo | Azul = reduce riesgo)",
         yaxis_title="",
         height=520,
-        margin={"l": 260, "r": 55, "t": 55, "b": 50},
+        margin={"l": 265, "r": 55, "t": 55, "b": 50},
         template="plotly_white",
+        font={"family": "Inter, sans-serif", "color": "#0F172A"},
         showlegend=False,
     )
     fig.add_vline(x=0, line_width=1, line_dash="dash", line_color="#64748B")
@@ -144,177 +135,257 @@ def build_shap_waterfall(applicant_df: pd.DataFrame, prob_default: float) -> go.
 
 
 # ==============================================================================
-# 2. INICIALIZACIÓN DE DASH Y EXPOSICIÓN DE SERVER PARA GUNICORN (RENDER)
+# 2. INICIALIZACIÓN DE DASH (CARGA AUTOMÁTICA DE app/assets/style.css)
 # ==============================================================================
 app = dash.Dash(
     __name__,
     external_stylesheets=[dbc.themes.FLATLY],
     title="Clasificador de Riesgo de Crédito Explicable",
 )
-server = app.server  # Objeto WSGI que necesita Render (gunicorn app.app:server)
+server = app.server
 
 
 def make_dropdown_options(col: str):
     return [{"label": v, "value": v} for v in CATEGORIES[col]]
 
 
-# ==============================================================================
-# 3. LAYOUT DE LA APLICACIÓN
-# ==============================================================================
-form_panel = dbc.Card(
-    dbc.CardBody(
+def step_header(number: str, title: str, subtitle: str):
+    return html.Div(
         [
-            html.H5("1. Datos Financieros del Préstamo", className="text-primary mb-3"),
-            dbc.Row(
+            html.Span(number, className="step-badge"),
+            html.Div(
                 [
-                    dbc.Col([dbc.Label("Ingresos anuales"), dbc.Input(id="in-income", type="number", value=DEFAULTS["AMT_INCOME_TOTAL"], min=1000, step=5000)], md=6),
-                    dbc.Col([dbc.Label("Importe solicitado"), dbc.Input(id="in-credit", type="number", value=DEFAULTS["AMT_CREDIT"], min=1000, step=10000)], md=6),
-                ],
-                className="mb-2",
+                    html.H4(title, className="step-title"),
+                    html.P(subtitle, className="step-desc"),
+                ]
             ),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("Cuota anual"), dbc.Input(id="in-annuity", type="number", value=DEFAULTS["AMT_ANNUITY"], min=500, step=1000)], md=6),
-                    dbc.Col([dbc.Label("Precio del bien"), dbc.Input(id="in-goods", type="number", value=DEFAULTS["AMT_GOODS_PRICE"], min=1000, step=10000)], md=6),
-                ],
-                className="mb-3",
-            ),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("Tipo de contrato"), dcc.Dropdown(id="in-contract", options=make_dropdown_options("NAME_CONTRACT_TYPE"), value="Cash loans", clearable=False)], md=6),
-                    dbc.Col([dbc.Label("Tipo de ingresos"), dcc.Dropdown(id="in-income-type", options=make_dropdown_options("NAME_INCOME_TYPE"), value="Working", clearable=False)], md=6),
-                ],
-                className="mb-3",
-            ),
-            html.Hr(),
-            html.H5("2. Scores Externos y Buró (vacío = NaN nativo)", className="text-primary mb-2"),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("EXT_SOURCE_1"), dbc.Input(id="in-ext1", type="number", value=DEFAULTS["EXT_SOURCE_1"], min=0, max=1, step=0.01, placeholder="Opcional")], md=4),
-                    dbc.Col([dbc.Label("EXT_SOURCE_2"), dbc.Input(id="in-ext2", type="number", value=DEFAULTS["EXT_SOURCE_2"], min=0, max=1, step=0.01, placeholder="Opcional")], md=4),
-                    dbc.Col([dbc.Label("EXT_SOURCE_3"), dbc.Input(id="in-ext3", type="number", value=DEFAULTS["EXT_SOURCE_3"], min=0, max=1, step=0.01, placeholder="Opcional")], md=4),
-                ],
-                className="mb-2",
-            ),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("Consultas buró (año)"), dbc.Input(id="in-req-year", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_YEAR"], min=0, max=25, step=1)], md=6),
-                    dbc.Col([dbc.Label("Consultas buró (mes)"), dbc.Input(id="in-req-mon", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_MON"], min=0, max=15, step=1)], md=6),
-                ],
-                className="mb-3",
-            ),
-            html.Hr(),
-            html.H5("3. Perfil Personal y Estabilidad", className="text-primary mb-2"),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("Edad (años)"), dbc.Input(id="in-age", type="number", value=DEFAULTS["AGE_YEARS"], min=18, max=80, step=1)], md=4),
-                    dbc.Col([dbc.Label("Antigüedad laboral"), dbc.Input(id="in-emp", type="number", value=DEFAULTS["YEARS_EMPLOYED"], min=0, max=50, step=0.5)], md=4),
-                    dbc.Col([dbc.Label("Hijos"), dbc.Input(id="in-children", type="number", value=DEFAULTS["CNT_CHILDREN"], min=0, max=10, step=1)], md=4),
-                ],
-                className="mb-2",
-            ),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("Años emisión DNI"), dbc.Input(id="in-id-pub", type="number", value=DEFAULTS["YEARS_ID_PUBLISH"], min=0, max=25, step=0.5)], md=4),
-                    dbc.Col([dbc.Label("Años cambio móvil"), dbc.Input(id="in-phone", type="number", value=DEFAULTS["YEARS_LAST_PHONE_CHANGE"], min=0, max=15, step=0.5)], md=4),
-                    dbc.Col([dbc.Label("Rating zona (1-3)"), dbc.Input(id="in-region", type="number", value=DEFAULTS["REGION_RATING_CLIENT_W_CITY"], min=1, max=3, step=1)], md=4),
-                ],
-                className="mb-2",
-            ),
-            dbc.Row(
-                [
-                    dbc.Col(dbc.Checkbox(id="in-emp-anom", label="Pensionista / Sin empleo activo", value=False), md=6),
-                    dbc.Col(dbc.Checkbox(id="in-reg-diff", label="Región registro != residencia", value=False), md=6),
-                ],
-                className="mb-3 mt-1",
-            ),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("Nivel educativo"), dcc.Dropdown(id="in-education", options=make_dropdown_options("NAME_EDUCATION_TYPE"), value="Secondary / secondary special", clearable=False)], md=6),
-                    dbc.Col([dbc.Label("Estado civil"), dcc.Dropdown(id="in-family", options=make_dropdown_options("NAME_FAMILY_STATUS"), value="Married", clearable=False)], md=6),
-                ],
-                className="mb-2",
-            ),
-            dbc.Row(
-                [
-                    dbc.Col([dbc.Label("Tipo de vivienda"), dcc.Dropdown(id="in-housing", options=make_dropdown_options("NAME_HOUSING_TYPE"), value="House / apartment", clearable=False)], md=6),
-                    dbc.Col([dbc.Label("Ocupación"), dcc.Dropdown(id="in-occupation", options=make_dropdown_options("OCCUPATION_TYPE"), value="Laborers", clearable=False)], md=6),
-                ],
-                className="mb-3",
-            ),
-            html.Hr(),
-            dbc.Label("Umbral de decisión (Probabilidad máxima aceptada de Default)"),
-            dcc.Slider(
-                id="in-threshold",
-                min=0.10,
-                max=0.80,
-                step=0.01,
-                value=DEFAULT_THRESHOLD,
-                marks={0.10: "10%", 0.37: "37% (Ópt.)", 0.50: "50%", 0.80: "80%"},
-                tooltip={"placement": "bottom", "always_visible": True},
-            ),
-            dbc.Button(
-                "Evaluar Solicitud",
-                id="btn-predict",
-                color="primary",
-                className="w-100 mt-4 fw-bold",
-                n_clicks=0,
-            ),
-        ]
-    ),
-    className="shadow-sm",
-)
+        ],
+        className="step-header",
+    )
 
-results_panel = html.Div(
-    [
-        dbc.Row(
-            [
-                dbc.Col(dbc.Card(dbc.CardBody([html.Small("Probabilidad de Default (PD)", className="text-muted"), html.H2(id="out-prob", className="mb-0 fw-bold")]), className="shadow-sm text-center"), md=4),
-                dbc.Col(dbc.Card(dbc.CardBody([html.Small("Umbral aplicado", className="text-muted"), html.H2(id="out-threshold", className="mb-0 fw-bold")]), className="shadow-sm text-center"), md=4),
-                dbc.Col(dbc.Card(dbc.CardBody([html.Small("Decisión sugerida", className="text-muted"), html.H2(id="out-decision", className="mb-0 fw-bold")]), className="shadow-sm text-center"), md=4),
+
+# ==============================================================================
+# 3. LAYOUT VERTICAL PASO A PASO -> BOTÓN -> RESULTADOS ABAJO
+# ==============================================================================
+app.layout = html.Div(
+    className="page-wrapper",
+    children=[
+        # Cabecera principal
+        html.Header(
+            className="hero-header",
+            children=[
+                html.Span("XGBoost + SHAP Interpretability", className="hero-badge"),
+                html.H1("Clasificador de Riesgo de Crédito Explicable", className="hero-title"),
+                html.P(
+                    f"Completa los datos del solicitante a medida que bajas y pulsa analizar para obtener "
+                    f"la probabilidad de impago y su justificación local. Modelo entrenado sobre "
+                    f"{ARTIFACT['n_train_rows']:,} solicitudes (tasa base de impago: {ARTIFACT['default_rate']*100:.2f}%).",
+                    className="hero-subtitle",
+                ),
             ],
-            className="mb-3",
         ),
-        dbc.Card(
-            dbc.CardBody(
-                [
-                    html.H6("Ratios financieros calculados automáticamente", className="text-muted mb-2"),
-                    html.Div(id="out-ratios"),
-                ]
-            ),
-            className="shadow-sm mb-3",
-        ),
-        dbc.Card(
-            dbc.CardBody(dcc.Graph(id="out-shap-graph", config={"displayModeBar": False})),
-            className="shadow-sm",
-        ),
-    ]
-)
 
-app.layout = dbc.Container(
-    [
-        dbc.Row(
-            dbc.Col(
-                [
-                    html.H2("Clasificador de Riesgo de Crédito Explicable (XGBoost + SHAP)", className="fw-bold mt-3 mb-1"),
-                    html.P(
-                        f"Modelo entrenado sobre {ARTIFACT['n_train_rows']:,} solicitudes "
-                        f"(tasa base de impago: {ARTIFACT['default_rate']*100:.2f}%). "
-                        "Introduce los datos del cliente y ajusta el umbral de riesgo.",
-                        className="text-muted mb-3",
-                    ),
-                ]
-            )
+        # PASO 1: Datos financieros
+        html.Section(
+            className="step-card",
+            children=[
+                step_header(
+                    "1",
+                    "Datos Financieros del Préstamo",
+                    "Los ratios de solvencia (esfuerzo de cuota, apalancamiento y cobertura) se calcularán automáticamente.",
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Ingresos anuales"), dbc.Input(id="in-income", type="number", value=DEFAULTS["AMT_INCOME_TOTAL"], min=1000, step=5000)], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Importe del crédito solicitado"), dbc.Input(id="in-credit", type="number", value=DEFAULTS["AMT_CREDIT"], min=1000, step=10000)], md=6, className="mb-3"),
+                    ]
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Cuota anual estimada"), dbc.Input(id="in-annuity", type="number", value=DEFAULTS["AMT_ANNUITY"], min=500, step=1000)], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Precio del bien financiado"), dbc.Input(id="in-goods", type="number", value=DEFAULTS["AMT_GOODS_PRICE"], min=1000, step=10000)], md=6, className="mb-3"),
+                    ]
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Tipo de contrato"), dcc.Dropdown(id="in-contract", options=make_dropdown_options("NAME_CONTRACT_TYPE"), value="Cash loans", clearable=False)], md=6, className="mb-2"),
+                        dbc.Col([dbc.Label("Fuente principal de ingresos"), dcc.Dropdown(id="in-income-type", options=make_dropdown_options("NAME_INCOME_TYPE"), value="Working", clearable=False)], md=6, className="mb-2"),
+                    ]
+                ),
+            ],
         ),
-        dbc.Row(
-            [
-                dbc.Col(form_panel, lg=5, className="mb-4"),
-                dbc.Col(results_panel, lg=7, className="mb-4"),
-            ]
+
+        # PASO 2: Scores externos y buró
+        html.Section(
+            className="step-card",
+            children=[
+                step_header(
+                    "2",
+                    "Scores Externos e Historial en Buró",
+                    "Puedes dejar vacío cualquier score externo: XGBoost gestionará el valor ausente (NaN) de forma nativa.",
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Score Externo 1 (0 a 1)"), dbc.Input(id="in-ext1", type="number", value=DEFAULTS["EXT_SOURCE_1"], min=0, max=1, step=0.01, placeholder="Opcional (NaN)")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Score Externo 2 (0 a 1)"), dbc.Input(id="in-ext2", type="number", value=DEFAULTS["EXT_SOURCE_2"], min=0, max=1, step=0.01, placeholder="Opcional (NaN)")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Score Externo 3 (0 a 1)"), dbc.Input(id="in-ext3", type="number", value=DEFAULTS["EXT_SOURCE_3"], min=0, max=1, step=0.01, placeholder="Opcional (NaN)")], md=4, className="mb-3"),
+                    ]
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Consultas al buró (último año)"), dbc.Input(id="in-req-year", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_YEAR"], min=0, max=25, step=1)], md=6, className="mb-2"),
+                        dbc.Col([dbc.Label("Consultas al buró (último mes)"), dbc.Input(id="in-req-mon", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_MON"], min=0, max=15, step=1)], md=6, className="mb-2"),
+                    ]
+                ),
+            ],
+        ),
+
+        # PASO 3: Perfil personal y estabilidad
+        html.Section(
+            className="step-card",
+            children=[
+                step_header(
+                    "3",
+                    "Perfil Personal y Estabilidad Laboral",
+                    "Variables demográficas, educativas, de vivienda y estabilidad del solicitante.",
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Edad (años)"), dbc.Input(id="in-age", type="number", value=DEFAULTS["AGE_YEARS"], min=18, max=80, step=1)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Antigüedad laboral (años)"), dbc.Input(id="in-emp", type="number", value=DEFAULTS["YEARS_EMPLOYED"], min=0, max=50, step=0.5)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Número de hijos"), dbc.Input(id="in-children", type="number", value=DEFAULTS["CNT_CHILDREN"], min=0, max=10, step=1)], md=4, className="mb-3"),
+                    ]
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Años desde emisión del DNI"), dbc.Input(id="in-id-pub", type="number", value=DEFAULTS["YEARS_ID_PUBLISH"], min=0, max=25, step=0.5)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Años desde cambio de móvil"), dbc.Input(id="in-phone", type="number", value=DEFAULTS["YEARS_LAST_PHONE_CHANGE"], min=0, max=15, step=0.5)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Rating de zona (1 mejor - 3 peor)"), dbc.Input(id="in-region", type="number", value=DEFAULTS["REGION_RATING_CLIENT_W_CITY"], min=1, max=3, step=1)], md=4, className="mb-3"),
+                    ]
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col(dbc.Checkbox(id="in-emp-anom", label="Pensionista / Sin empleo activo (anula antigüedad)", value=False), md=6, className="mb-3"),
+                        dbc.Col(dbc.Checkbox(id="in-reg-diff", label="La región de registro difiere de la residencia", value=False), md=6, className="mb-3"),
+                    ]
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Nivel educativo"), dcc.Dropdown(id="in-education", options=make_dropdown_options("NAME_EDUCATION_TYPE"), value="Secondary / secondary special", clearable=False)], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Estado civil"), dcc.Dropdown(id="in-family", options=make_dropdown_options("NAME_FAMILY_STATUS"), value="Married", clearable=False)], md=6, className="mb-3"),
+                    ]
+                ),
+                dbc.Row(
+                    [
+                        dbc.Col([dbc.Label("Tipo de vivienda"), dcc.Dropdown(id="in-housing", options=make_dropdown_options("NAME_HOUSING_TYPE"), value="House / apartment", clearable=False)], md=6, className="mb-2"),
+                        dbc.Col([dbc.Label("Ocupación"), dcc.Dropdown(id="in-occupation", options=make_dropdown_options("OCCUPATION_TYPE"), value="Laborers", clearable=False)], md=6, className="mb-2"),
+                    ]
+                ),
+            ],
+        ),
+
+        # PASO 4: Umbral de riesgo y botón de análisis
+        html.Section(
+            className="step-card",
+            children=[
+                step_header(
+                    "4",
+                    "Política de Riesgo y Evaluación",
+                    "Ajusta la probabilidad máxima de impago aceptada por la entidad y lanza el análisis.",
+                ),
+                html.Div(
+                    className="px-2 mb-4",
+                    children=[
+                        dbc.Label("Umbral de decisión (Probabilidad de Default)"),
+                        dcc.Slider(
+                            id="in-threshold",
+                            min=0.10,
+                            max=0.80,
+                            step=0.01,
+                            value=DEFAULT_THRESHOLD,
+                            marks={0.10: "10%", 0.37: "37% (Ópt.)", 0.50: "50%", 0.80: "80%"},
+                            tooltip={"placement": "bottom", "always_visible": True},
+                        ),
+                    ],
+                ),
+                dbc.Button(
+                    "Analizar Solicitud",
+                    id="btn-predict",
+                    className="analyze-btn",
+                    n_clicks=0,
+                ),
+            ],
+        ),
+
+        # BLOQUE DE RESULTADOS (oculto hasta pulsar el botón; aparece justo debajo)
+        dcc.Loading(
+            type="dot",
+            color="#2563EB",
+            children=html.Section(
+                id="results-section",
+                className="results-wrapper",
+                style={"display": "none"},
+                children=[
+                    html.H3("Resultado del Análisis de Riesgo", className="results-divider-title"),
+                    dbc.Row(
+                        [
+                            dbc.Col(
+                                html.Div(
+                                    [
+                                        html.Div("Probabilidad de Default (PD)", className="kpi-label"),
+                                        html.P(id="out-prob", className="kpi-value"),
+                                    ],
+                                    className="kpi-card",
+                                ),
+                                md=4,
+                                className="mb-3",
+                            ),
+                            dbc.Col(
+                                html.Div(
+                                    [
+                                        html.Div("Umbral Aplicado", className="kpi-label"),
+                                        html.P(id="out-threshold", className="kpi-value"),
+                                    ],
+                                    className="kpi-card",
+                                ),
+                                md=4,
+                                className="mb-3",
+                            ),
+                            dbc.Col(
+                                html.Div(
+                                    id="decision-card",
+                                    className="kpi-card",
+                                    children=[
+                                        html.Div("Decisión Sugerida", className="kpi-label"),
+                                        html.P(id="out-decision", className="kpi-value"),
+                                    ],
+                                ),
+                                md=4,
+                                className="mb-3",
+                            ),
+                        ]
+                    ),
+                    html.Div(
+                        className="step-card",
+                        children=[
+                            html.H6("Ratios Financieros Calculados", className="step-title mb-3"),
+                            html.Div(id="out-ratios"),
+                        ],
+                    ),
+                    html.Div(
+                        className="step-card",
+                        children=[
+                            dcc.Graph(
+                                id="out-shap-graph",
+                                figure=go.Figure(),
+                                config={"displayModeBar": False},
+                            )
+                        ],
+                    ),
+                ],
+            ),
         ),
     ],
-    fluid=True,
-    className="px-4 pb-4",
 )
 
 
@@ -322,10 +393,11 @@ app.layout = dbc.Container(
 # 4. CALLBACK PRINCIPAL DE SCORING + EXPLICABILIDAD LOCAL
 # ==============================================================================
 @app.callback(
+    Output("results-section", "style"),
     Output("out-prob", "children"),
     Output("out-threshold", "children"),
     Output("out-decision", "children"),
-    Output("out-decision", "className"),
+    Output("decision-card", "className"),
     Output("out-ratios", "children"),
     Output("out-shap-graph", "figure"),
     Input("btn-predict", "n_clicks"),
@@ -355,12 +427,16 @@ app.layout = dbc.Container(
     State("in-occupation", "value"),
 )
 def evaluate_applicant(
-    _n_clicks, threshold,
+    n_clicks, threshold,
     income, credit, annuity, goods, contract, income_type,
     ext1, ext2, ext3, req_year, req_mon,
     age, emp, children, id_pub, phone, region, emp_anom, reg_diff,
     education, family, housing, occupation,
 ):
+    # Mantiene los resultados ocultos hasta que el usuario pulse el botón por primera vez
+    if not n_clicks:
+        return ({"display": "none"}, no_update, no_update, no_update, no_update, no_update, no_update)
+
     form_data = {
         "AMT_INCOME_TOTAL": income,
         "AMT_CREDIT": credit,
@@ -392,25 +468,70 @@ def evaluate_applicant(
 
     is_rejected = prob_default >= threshold
     decision_text = "DENEGAR" if is_rejected else "APROBAR"
-    decision_class = "mb-0 fw-bold text-danger" if is_rejected else "mb-0 fw-bold text-success"
+    decision_card_class = "kpi-card decision-reject" if is_rejected else "kpi-card decision-approve"
 
-    ratios_badges = dbc.Row(
+    ratios_grid = dbc.Row(
         [
-            dbc.Col(html.Div([html.Small("Crédito / Ingresos: ", className="text-muted"), html.Strong(format_feature_value("CREDIT_INCOME_RATIO", applicant_df["CREDIT_INCOME_RATIO"].iloc[0]))]), md=3),
-            dbc.Col(html.Div([html.Small("Esfuerzo cuota: ", className="text-muted"), html.Strong(format_feature_value("ANNUITY_INCOME_RATIO", applicant_df["ANNUITY_INCOME_RATIO"].iloc[0]))]), md=3),
-            dbc.Col(html.Div([html.Small("Carga anual: ", className="text-muted"), html.Strong(format_feature_value("CREDIT_TERM_RATIO", applicant_df["CREDIT_TERM_RATIO"].iloc[0]))]), md=3),
-            dbc.Col(html.Div([html.Small("Cobertura bien: ", className="text-muted"), html.Strong(format_feature_value("GOODS_CREDIT_RATIO", applicant_df["GOODS_CREDIT_RATIO"].iloc[0]))]), md=3),
+            dbc.Col(
+                html.Div(
+                    [
+                        html.Span("Crédito / Ingresos", className="ratio-pill-label"),
+                        html.Span(format_feature_value("CREDIT_INCOME_RATIO", applicant_df["CREDIT_INCOME_RATIO"].iloc[0]), className="ratio-pill-value"),
+                    ],
+                    className="ratio-pill",
+                ),
+                xs=6,
+                md=3,
+                className="mb-2",
+            ),
+            dbc.Col(
+                html.Div(
+                    [
+                        html.Span("Esfuerzo de cuota", className="ratio-pill-label"),
+                        html.Span(format_feature_value("ANNUITY_INCOME_RATIO", applicant_df["ANNUITY_INCOME_RATIO"].iloc[0]), className="ratio-pill-value"),
+                    ],
+                    className="ratio-pill",
+                ),
+                xs=6,
+                md=3,
+                className="mb-2",
+            ),
+            dbc.Col(
+                html.Div(
+                    [
+                        html.Span("Carga anual", className="ratio-pill-label"),
+                        html.Span(format_feature_value("CREDIT_TERM_RATIO", applicant_df["CREDIT_TERM_RATIO"].iloc[0]), className="ratio-pill-value"),
+                    ],
+                    className="ratio-pill",
+                ),
+                xs=6,
+                md=3,
+                className="mb-2",
+            ),
+            dbc.Col(
+                html.Div(
+                    [
+                        html.Span("Cobertura del bien", className="ratio-pill-label"),
+                        html.Span(format_feature_value("GOODS_CREDIT_RATIO", applicant_df["GOODS_CREDIT_RATIO"].iloc[0]), className="ratio-pill-value"),
+                    ],
+                    className="ratio-pill",
+                ),
+                xs=6,
+                md=3,
+                className="mb-2",
+            ),
         ]
     )
 
     fig = build_shap_waterfall(applicant_df, prob_default)
 
     return (
+        {"display": "block"},
         f"{prob_default * 100:.1f}%",
         f"{threshold * 100:.0f}%",
         decision_text,
-        decision_class,
-        ratios_badges,
+        decision_card_class,
+        ratios_grid,
         fig,
     )
 
