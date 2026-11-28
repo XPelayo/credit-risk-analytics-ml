@@ -31,7 +31,7 @@
     --reject-bg: #FEF2F2;         /* Fondo rojo suave */
 
     /* Geometría y profundidad */
-    --container-max-width: 920px; /* Ancho de la columna central */
+    --container-max-width: 1400px; /* Ancho de la columna central */
     --radius-card: 14px;          /* Redondeo de tarjetas */
     --radius-input: 8px;          /* Redondeo de campos y botón */
     --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.05);
@@ -58,7 +58,7 @@ body {
    3. CABECERA PRINCIPAL (HERO)
    ============================================================================ */
 .hero-header {
-    background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary-mid) 100%);
+    background: radial-gradient(circle at 8% 0%, rgba(143, 181, 115, 0.14), transparent 30%), linear-gradient(180deg, #f6f4ec 0%, #eef3e9 100%);
     color: #FFFFFF;
     border-radius: var(--radius-card);
     padding: 2rem 2.25rem;
