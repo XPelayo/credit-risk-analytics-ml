@@ -96,14 +96,12 @@ credit-risk-analytics-ml/
 │   ├── train_model.py           # Entrenamiento de XGBoost y exportación del artefacto
 │   ├── assets/
 │   │   └── style.css            # Hoja de estilos corporativa (paleta azul y diseño vertical)
-│   └── artifacts/
-│       └── xgb_credit_risk.joblib  # Modelo y medianas de cartera (generado en el build)
 ├── data/
+│   ├── Datos.txt         # 
 │   └── application_train.csv    # Dataset de entrenamiento utilizado por la aplicación
 ├── notebooks/
-│   ├── 01_eda_credit_risk.ipynb         # Análisis exploratorio, limpieza y feature engineering
+│   ├── Exploracion_de_datos.ipynb         # Análisis exploratorio, limpieza y feature engineering
 │   └── 02_modelos_y_comparativa.ipynb   # DT, Random Forest, XGBoost, SHAP y umbral óptimo
-├── .gitignore
 ├── .python-version              # Fija Python 3.12 para el despliegue en Render
 ├── requirements.txt
 └── README.md
