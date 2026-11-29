@@ -4,94 +4,192 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 /* ============================================================================
-   1. VARIABLES GLOBALES (:root)
-      --> Cambia aquí colores, anchos o bordes y se actualiza TODA la web.
+   1. VARIABLES GLOBALES (:root) — Actualiza estas líneas para retocar la paleta
    ============================================================================ */
 :root {
-    /* Paleta corporativa */
-    --primary-dark: #0F172A;      /* Azul marino muy oscuro (cabecera y títulos) */
-    --primary-mid: #1E293B;       /* Azul pizarra (degradado de cabecera) */
-    --accent: #2563EB;            /* Azul brillante (botones, badges, foco) */
-    --accent-hover: #1D4ED8;      /* Azul más oscuro al pasar el ratón */
+    /* Degradado azul de la cabecera (izquierda oscura -> derecha clara) */
+    --hero-start: #0B1F3A;        /* Azul marino profundo (izquierda) */
+    --hero-mid: #3A5A78;          /* Azul acero intermedio (centro) */
+    --hero-end: #CBD5E1;          /* Gris azulado claro (derecha) */
+    --hero-kicker: #93C5FD;       /* Azul cielo para la etiqueta superior */
+
+    /* Paleta corporativa del resto de la web */
+    --primary-dark: #0F172A;
+    --accent: #1D4ED8;            /* Azul principal (botones, badges, slider) */
+    --accent-hover: #1E40AF;
 
     /* Fondos y bordes */
-    --bg-page: #F1F5F9;           /* Fondo gris claro de toda la página */
-    --bg-card: #FFFFFF;           /* Fondo blanco de cada tarjeta */
-    --bg-subtle: #F8FAFC;         /* Fondo gris ultra suave (pastillas de ratios) */
-    --border-color: #E2E8F0;      /* Borde fino de tarjetas e inputs */
+    --bg-page: #F4F6F9;           /* Fondo claro tipo lienzo */
+    --bg-card: #FFFFFF;
+    --bg-subtle: #F8FAFC;
+    --border-color: #E2E8F0;
 
     /* Textos */
-    --text-main: #0F172A;         /* Texto principal */
-    --text-muted: #64748B;        /* Subtítulos y ayudas */
+    --text-main: #0F172A;
+    --text-muted: #64748B;
 
     /* Semáforo de decisión */
-    --approve: #059669;           /* Verde aprobar */
-    --approve-bg: #ECFDF5;        /* Fondo verde suave */
-    --reject: #DC2626;            /* Rojo denegar */
-    --reject-bg: #FEF2F2;         /* Fondo rojo suave */
+    --approve: #059669;
+    --approve-bg: #ECFDF5;
+    --reject: #DC2626;
+    --reject-bg: #FEF2F2;
 
     /* Geometría y profundidad */
-    --container-max-width: 1400px; /* Ancho de la columna central */
-    --radius-card: 14px;          /* Redondeo de tarjetas */
-    --radius-input: 8px;          /* Redondeo de campos y botón */
-    --shadow-card: 0 4px 16px rgba(15, 23, 42, 0.05);
-    --shadow-hover: 0 8px 24px rgba(37, 99, 235, 0.22);
+    --container-max-width: 1080px; /* Más ancho para lucir la cabecera */
+    --radius-hero: 22px;           /* Esquinas muy redondeadas como en la foto */
+    --radius-card: 16px;
+    --radius-input: 8px;
+    --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.06);
+    --shadow-hover: 0 8px 24px rgba(29, 78, 216, 0.22);
 }
 
 /* ============================================================================
-   2. BASE Y CONTENEDOR VERTICAL CENTRADO
-   ============================================================================ */
-body {
-    background-color: var(--bg-page);
-    color: var(--text-main);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    -webkit-font-smoothing: antialiased;
-}
-
-.page-wrapper {
-    max-width: var(--container-max-width);
-    margin: 0 auto;               /* Centra el bloque horizontalmente */
-    padding: 2rem 1.25rem 4rem;   /* Espacio arriba, laterales y abajo */
-}
-
-/* ============================================================================
-   3. CABECERA PRINCIPAL (HERO)
+   3. CABECERA PRINCIPAL (HERO CON DEGRADADO AZUL HORIZONTAL)
    ============================================================================ */
 .hero-header {
-    background: radial-gradient(circle at 8% 0%, rgba(143, 181, 115, 0.14), transparent 30%), linear-gradient(180deg, #f6f4ec 0%, #eef3e9 100%);
+    background: linear-gradient(100deg, var(--hero-start) 0%, var(--hero-mid) 58%, var(--hero-end) 100%);
     color: #FFFFFF;
-    border-radius: var(--radius-card);
-    padding: 2rem 2.25rem;
-    margin-bottom: 1.75rem;
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+    border-radius: var(--radius-hero);
+    padding: 3.4rem 3.2rem;        /* Altura y aire interior del banner */
+    margin-bottom: 1.5rem;
+    box-shadow: 0 14px 36px rgba(11, 31, 58, 0.16);
 }
 
-.hero-badge {
-    display: inline-block;
-    background-color: rgba(37, 99, 235, 0.28);
-    border: 1px solid rgba(147, 197, 253, 0.45);
-    color: #BFDBFE;
+.hero-kicker {
+    display: block;
+    color: var(--hero-kicker);
     font-size: 0.78rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-weight: 700;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    padding: 0.28rem 0.75rem;
-    border-radius: 999px;
-    margin-bottom: 0.85rem;
+    margin-bottom: 0.65rem;
 }
 
 .hero-title {
-    font-size: 1.85rem;
-    font-weight: 700;
-    margin-bottom: 0.45rem;
-    letter-spacing: -0.02em;
+    font-size: 3.2rem;             /* Título protagonista grande */
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    margin-bottom: 1rem;
+    color: #FFFFFF;
 }
 
 .hero-subtitle {
-    color: #CBD5E1;
-    font-size: 0.95rem;
+    color: rgba(255, 255, 255, 0.90);
+    font-size: 1.12rem;
+    font-weight: 400;
+    line-height: 1.55;
+    max-width: 560px;              /* Mantiene el texto sobre la zona azul oscura */
+    margin-bottom: 1.65rem;
+}
+
+.hero-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.hero-pill {
+    display: inline-block;
+    background-color: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.30);
+    backdrop-filter: blur(4px);
+    color: #FFFFFF;
+    font-size: 0.85rem;
+    font-weight: 500;
+    padding: 0.42rem 1rem;
+    border-radius: 999px;
+}
+
+/* ============================================================================
+   3B. BLOQUE INFERIOR DE PRESENTACIÓN DEL PROYECTO
+   ============================================================================ */
+.intro-card {
+    background-color: var(--bg-card);
+    border: 1px solid rgba(226, 232, 240, 0.9);
+    border-radius: var(--radius-hero);
+    padding: 2rem 2.25rem;
+    margin-bottom: 2rem;
+    box-shadow: var(--shadow-card);
+}
+
+.intro-grid {
+    display: grid;
+    grid-template-columns: 1.05fr 1.6fr; /* Izquierda: texto | Derecha: 3 bloques */
+    gap: 2rem;
+    align-items: center;
+}
+
+.intro-kicker {
+    display: block;
+    color: var(--accent);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    margin-bottom: 0.45rem;
+}
+
+.intro-title {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: var(--primary-dark);
+    letter-spacing: -0.02em;
+    margin-bottom: 0.65rem;
+}
+
+.intro-text {
+    font-size: 0.94rem;
+    color: var(--text-muted);
+    line-height: 1.6;
     margin-bottom: 0;
-    line-height: 1.5;
+}
+
+/* Tres tarjetas visuales a la derecha (pilares del trabajo) */
+.pillar-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+}
+
+.pillar-card {
+    position: relative;
+    height: 150px;
+    border-radius: 16px;
+    padding: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;     /* Texto pegado abajo a la izquierda como en la foto */
+    color: #FFFFFF;
+    overflow: hidden;
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pillar-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.18);
+}
+
+/* Tres degradados azules distintos (si algún día quieres fotos, sustituye background por url('/assets/tu_foto.jpg')) */
+.pillar-1 { background: linear-gradient(145deg, #0F294A 0%, #1D4ED8 100%); }
+.pillar-2 { background: linear-gradient(145deg, #1E3A5F 0%, #0284C7 100%); }
+.pillar-3 { background: linear-gradient(145deg, #0F172A 0%, #334155 100%); }
+
+.pillar-tag {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #BFDBFE;
+    font-weight: 600;
+    margin-bottom: 0.15rem;
+}
+
+.pillar-label {
+    font-size: 1.12rem;
+    font-weight: 700;
+    line-height: 1.2;
+    margin: 0;
 }
 
 /* ============================================================================
@@ -346,4 +444,11 @@ body {
     .step-card {
         padding: 1.25rem 1.1rem;
     }
+}
+@media (max-width: 900px) {
+    .hero-header { padding: 2.2rem 1.6rem; }
+    .hero-title { font-size: 2.2rem; }
+    .intro-grid { grid-template-columns: 1fr; }
+    .pillar-grid { grid-template-columns: 1fr; }
+    .pillar-card { height: 105px; }
 }
