@@ -136,7 +136,7 @@ body {
 
 .intro-grid {
     display: grid;
-    grid-template-columns: 1.05fr 1.6fr;
+    grid-template-columns: 1.25fr 1.15fr;
     gap: 2rem;
     align-items: center;
 }
@@ -168,7 +168,7 @@ body {
 
 .pillar-grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     gap: 1rem;
 }
 
