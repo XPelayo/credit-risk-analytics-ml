@@ -15,7 +15,6 @@ from app.features import (
     build_features_from_raw_df,
 )
 
-# Rutas ancladas a la ubicación de este archivo (independientes del directorio de ejecución)
 APP_DIR = Path(__file__).resolve().parent
 ROOT_DIR = APP_DIR.parent
 DATA_PATH = ROOT_DIR / "data" / "application_train.csv"
@@ -72,7 +71,6 @@ def main():
 
     pipeline.fit(X, y)
 
-    # Extraer categorías reales y medianas para poblar desplegables y valores por defecto en Dash
     categories = {
         col: sorted(df[col].fillna("Missing").astype(str).unique().tolist())
         for col in CAT_FEATURES
@@ -96,11 +94,24 @@ def main():
         "CNT_CHILDREN": int(df["CNT_CHILDREN"].median()),
     }
 
+    # Medianas reales de cartera para la tabla comparativa (Pagadores vs Impagos)
+    bench_cols = [
+        "AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY",
+        "CREDIT_INCOME_RATIO", "ANNUITY_INCOME_RATIO",
+        "CREDIT_TERM_RATIO", "GOODS_CREDIT_RATIO",
+        "AGE_YEARS", "YEARS_EMPLOYED", "AMT_REQ_CREDIT_BUREAU_YEAR",
+    ]
+    benchmarks = {
+        "paid": {c: float(df.loc[y == 0, c].median()) for c in bench_cols},
+        "default": {c: float(df.loc[y == 1, c].median()) for c in bench_cols},
+    }
+
     payload = {
         "pipeline": pipeline,
         "default_threshold": 0.37,
         "categories": categories,
         "defaults": defaults,
+        "benchmarks": benchmarks,
         "n_train_rows": int(len(df)),
         "default_rate": float(y.mean()),
     }
