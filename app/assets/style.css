@@ -8,9 +8,9 @@
    ============================================================================ */
 :root {
     /* Degradado azul de la cabecera (izquierda oscura -> derecha clara) */
-    --hero-start: #0B1F3A;        /* Azul marino profundo (izquierda) */
-    --hero-mid: #3A5A78;          /* Azul acero intermedio (centro) */
-    --hero-end: #CBD5E1;          /* Gris azulado claro (derecha) */
+    --hero-start: #2106EA;        /* Azul marino profundo (izquierda) */
+    --hero-mid: #604BFB;          /* Azul acero intermedio (centro) */
+    --hero-end: #AEA5F3;          /* Gris azulado claro (derecha) */
     --hero-kicker: #93C5FD;       /* Azul cielo para la etiqueta superior */
 
     /* Paleta corporativa del resto de la web */
@@ -25,8 +25,8 @@
     --border-color: #E2E8F0;
 
     /* Textos */
-    --text-main: #0F172A;
-    --text-muted: #64748B;
+    --text-main: #FFFFFF;
+    --text-muted: #ADA9A9;
 
     /* Semáforo de decisión */
     --approve: #059669;
