@@ -676,7 +676,7 @@ app.layout = html.Div(
                 style={"display": "none"},
                 children=[
                     # SECCIÓN 5: Recomendación crediticia + 5 KPIs + Callout + Tabla de escenarios
-                    html.Div("5. Recomendación crediticia", className="section-banner"),
+                    html.Div("1. Recomendación crediticia", className="section-banner"),
                     html.Div(id="out-top-kpis", className="kpi-grid-5"),
                     html.Div(id="out-summary-callout", className="summary-callout"),
                     html.Div(id="out-scenarios-table", className="table-card"),
@@ -715,7 +715,7 @@ app.layout = html.Div(
                     ),
 
                     # SECCIÓN 6: Comparativa frente a la cartera histórica
-                    html.Div("6. Comparativa del perfil frente a la cartera", className="section-banner mt-4"),
+                    html.Div("2. Comparativa del perfil frente a la cartera", className="section-banner mt-4"),
                     html.P(
                         "Comparación entre los indicadores financieros y demográficos del solicitante actual y las medianas históricas "
                         "de clientes pagadores y de impagos en el conjunto de entrenamiento.",
@@ -724,7 +724,7 @@ app.layout = html.Div(
                     html.Div(id="out-benchmark-table", className="table-card"),
 
                     # SECCIÓN 7: Resumen final de decisión (cuadrícula 2x3)
-                    html.Div("7. Resumen final de decisión", className="section-banner mt-4"),
+                    html.Div("3. Resumen final de decisión", className="section-banner mt-4"),
                     html.P(
                         "Síntesis de la alternativa recomendada bajo el perfil introducido y el umbral de riesgo seleccionado.",
                         className="subblock-desc",
