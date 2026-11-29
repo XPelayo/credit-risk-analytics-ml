@@ -451,3 +451,174 @@ body {
     .page-wrapper { padding: 1rem 0.75rem 3rem; }
     .step-card { padding: 1.25rem 1.1rem; }
 }
+/* ============================================================================
+   10. FASE DE RESULTADOS — ESTILO INFORME EJECUTIVO EN AZUL
+   ============================================================================ */
+
+/* Cabeceras de sección con barra vertical izquierda y degradado azul suave */
+.section-banner {
+    background: linear-gradient(90deg, #E8F0FE 0%, rgba(232, 240, 254, 0.25) 75%, transparent 100%);
+    border-left: 5px solid #1D4ED8;   /* Cambia este color para el acento lateral */
+    border-radius: 6px 12px 12px 6px;
+    padding: 0.85rem 1.25rem;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #0B1F3A;
+    margin-bottom: 1.25rem;
+    letter-spacing: -0.015em;
+}
+
+.subblock-title {
+    font-size: 1.08rem;
+    font-weight: 700;
+    color: #0B1F3A;
+    margin-top: 1.5rem;
+    margin-bottom: 0.3rem;
+}
+
+.subblock-desc {
+    font-size: 0.9rem;
+    color: #475569;
+    margin-bottom: 1rem;
+    line-height: 1.5;
+}
+
+/* Cuadrícula de 5 KPIs en fila (Sección 5) */
+.kpi-grid-5 {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+/* Cuadrícula de 3 columnas x 2 filas (Sección 7: Resumen final) */
+.kpi-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+/* Tarjeta KPI limpia estilo informe */
+.exec-kpi-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 1.35rem 1.25rem;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+.exec-kpi-label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #1E3A5F;
+    margin-bottom: 0.45rem;
+}
+
+.exec-kpi-value {
+    font-size: 1.38rem;
+    font-weight: 800;
+    color: #0F172A;
+    line-height: 1.2;
+}
+
+.exec-kpi-value.text-approve { color: #059669; }
+.exec-kpi-value.text-reject  { color: #DC2626; }
+
+/* Caja narrativa de recomendación con borde izquierdo grueso */
+.summary-callout {
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-left: 5px solid #0B1F3A;
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    font-size: 0.95rem;
+    line-height: 1.65;
+    color: #1E293B;
+    margin-bottom: 1.35rem;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+/* Contenedor de tablas y tabla limpia */
+.table-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 16px;
+    padding: 0.25rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+}
+
+.report-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    color: #1E293B;
+}
+
+.report-table thead th {
+    background-color: #EFF6FF;        /* Cabecera azul muy suave */
+    color: #0B1F3A;
+    font-weight: 700;
+    text-align: left;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid #DBEAFE;
+    white-space: nowrap;
+}
+
+.report-table tbody td {
+    padding: 0.8rem 1rem;
+    border-bottom: 1px solid #F1F5F9;
+}
+
+.report-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.report-table tbody tr:hover {
+    background-color: #F8FAFC;
+}
+
+/* Etiquetas Aprobar / Denegar dentro de la tabla */
+.status-badge {
+    display: inline-block;
+    padding: 0.22rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.status-approve {
+    background-color: #ECFDF5;
+    color: #059669;
+}
+
+.status-reject {
+    background-color: #FEF2F2;
+    color: #DC2626;
+}
+
+/* Tarjetas blancas redondeadas para los gráficos Plotly */
+.chart-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 18px;
+    padding: 1rem 1.15rem;
+    margin-bottom: 1.35rem;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+}
+
+/* Adaptación móvil de las nuevas cuadrículas */
+@media (max-width: 960px) {
+    .kpi-grid-5 { grid-template-columns: repeat(2, 1fr); }
+    .kpi-grid-3 { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 576px) {
+    .kpi-grid-5,
+    .kpi-grid-3 { grid-template-columns: 1fr; }
+}
