@@ -150,23 +150,6 @@ La aplicación quedará disponible en `http://127.0.0.1:8050`.
 
 ---
 
-## Despliegue en Render
-
-El despliegue en producción se realiza en **Render** (plan gratuito, región Frankfurt) usando **Python 3.12** (definido en `.python-version`) y **Gunicorn**:
-
-* **Build Command:**
-  ```bash
-  pip install -r requirements.txt && python -m app.train_model
-  ```
-* **Start Command:**
-  ```bash
-  gunicorn app.app:server --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
-  ```
-
-Entrenar el modelo durante el *build* garantiza compatibilidad exacta de versiones entre `numpy`, `scikit-learn` y `xgboost`, y limitar Gunicorn a un solo *worker* mantiene el consumo de RAM por debajo de los 512 MB del plan gratuito.
-
----
-
 ## Tecnologías utilizadas
 
 * **Lenguaje y datos:** Python 3.12, pandas, NumPy
