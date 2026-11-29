@@ -170,18 +170,78 @@ def step_header(number: str, title: str, subtitle: str):
 app.layout = html.Div(
     className="page-wrapper",
     children=[
-        # Cabecera principal
+        # Cabecera principal estilo banner degradado
         html.Header(
             className="hero-header",
             children=[
-                html.Span("XGBoost + SHAP Interpretability", className="hero-badge"),
-                html.H1("Clasificador de Riesgo de Crédito Explicable", className="hero-title"),
+                html.Span("CREDIT ANALYTICS · XAI", className="hero-kicker"),
+                html.H1("CreditRisk", className="hero-title"),
                 html.P(
-                    f"Completa los datos del solicitante a medida que bajas y pulsa analizar para obtener "
-                    f"la probabilidad de impago y su justificación local. Modelo entrenado sobre "
-                    f"{ARTIFACT['n_train_rows']:,} solicitudes (tasa base de impago: {ARTIFACT['default_rate']*100:.2f}%).",
+                    "Evaluación inteligente y explicable del riesgo de impago en solicitudes de crédito.",
                     className="hero-subtitle",
                 ),
+                html.Div(
+                    className="hero-pills",
+                    children=[
+                        html.Span("Modelo XGBoost", className="hero-pill"),
+                        html.Span("Explicabilidad SHAP", className="hero-pill"),
+                        html.Span("Decisión basada en coste", className="hero-pill"),
+                    ],
+                ),
+            ],
+        ),
+
+        # Bloque blanco inferior: explicación del trabajo + 3 pilares visuales
+        html.Section(
+            className="intro-card",
+            children=[
+                html.Div(
+                    className="intro-grid",
+                    children=[
+                        html.Div(
+                            children=[
+                                html.Span("EN QUÉ CONSISTE", className="intro-kicker"),
+                                html.H2("Scoring crediticio transparente", className="intro-title"),
+                                html.P(
+                                    f"Este proyecto estima la probabilidad de impago (PD) de un cliente "
+                                    f"combinando capacidad financiera, estabilidad laboral y scores externos "
+                                    f"(entrenado sobre {ARTIFACT['n_train_rows']:,} solicitudes). Además de "
+                                    f"recomendar si aprobar o denegar según el umbral de riesgo, desglosa "
+                                    f"mediante SHAP qué variables justifican exactamente cada decisión.",
+                                    className="intro-text",
+                                ),
+                            ]
+                        ),
+                        html.Div(
+                            className="pillar-grid",
+                            children=[
+                                html.Div(
+                                    className="pillar-card pillar-1",
+                                    children=[
+                                        html.Span("Motor predictivo", className="pillar-tag"),
+                                        html.H3("XGBoost", className="pillar-label"),
+                                    ],
+                                ),
+                                html.Div(
+                                    className="pillar-card pillar-2",
+                                    children=[
+                                        html.Span("Política de riesgo", className="pillar-tag"),
+                                        html.H3(f"Umbral {int(DEFAULT_THRESHOLD * 100)}%", className="pillar-label"),
+                                    ],
+                                ),
+                                html.Div(
+                                    className="pillar-card pillar-3",
+                                    children=[
+                                        html.Span("Caja blanca", className="pillar-tag"),
+                                        html.H3("SHAP Local", className="pillar-label"),
+                                    ],
+                                ),
+                            ],
+                        ),
+                    ],
+                )
+            ],
+        ),
             ],
         ),
 
