@@ -1,14 +1,14 @@
 # Clasificador de Riesgo de Crédito
 
+**Aplicación web interactiva para la evaluación del riesgo de impago, simulación de escenarios y apoyo a la decisión crediticia.**
+
+**CreditRisk** es una herramienta desarrollada con Python, Dash, Plotly y XGBoost orientada al análisis de solicitudes de préstamo. A partir del perfil financiero, laboral, demográfico y de buró de crédito de un solicitante, estima su Probabilidad de Impago (*Probability of Default*, **PD**), recomienda la concesión o denegación según un umbral basado en coste asimétrico, simula condiciones alternativas de importe y plazo y contrasta el perfil frente a las medianas históricas de la cartera.
+
 
 ## Autor
 
 Proyecto desarrollado por **Pelayo González** en el marco de la asignatura **Desarrollo de aplicaciones para la visualización de datos**.
 
-
-**Aplicación web interactiva para la evaluación del riesgo de impago, simulación de escenarios y apoyo a la decisión crediticia.**
-
-**CreditRisk** es una herramienta desarrollada con Python, Dash, Plotly y XGBoost orientada al análisis de solicitudes de préstamo. A partir del perfil financiero, laboral, demográfico y de buró de crédito de un solicitante, estima su Probabilidad de Impago (*Probability of Default*, **PD**), recomienda la concesión o denegación según un umbral basado en coste asimétrico, simula condiciones alternativas de importe y plazo y contrasta el perfil frente a las medianas históricas de la cartera.
 
 ---
 
