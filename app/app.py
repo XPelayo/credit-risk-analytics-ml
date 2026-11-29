@@ -242,8 +242,7 @@ app.layout = html.Div(
                 )
             ],
         ),
-            ],
-        ),
+       
 
         # PASO 1: Datos financieros
         html.Section(
