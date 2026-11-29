@@ -3,21 +3,15 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-import shap
 import plotly.graph_objects as go
 import dash
 from dash import dcc, html, Input, Output, State, no_update
 import dash_bootstrap_components as dbc
 
-from app.features import (
-    NUM_FEATURES,
-    CAT_FEATURES,
-    FEATURE_LABELS,
-    build_single_applicant_df,
-)
+from app.features import build_single_applicant_df
 
 # ==============================================================================
-# 1. CARGA DEL ARTEFACTO ENTRENADO Y DEL EXPLAINER SHAP
+# 1. CARGA DEL ARTEFACTO ENTRENADO Y PARÁMETROS DE NEGOCIO
 # ==============================================================================
 APP_DIR = Path(__file__).resolve().parent
 ARTIFACT_PATH = APP_DIR / "artifacts" / "xgb_credit_risk.joblib"
@@ -30,112 +24,405 @@ if not ARTIFACT_PATH.exists():
 
 ARTIFACT = joblib.load(ARTIFACT_PATH)
 PIPELINE = ARTIFACT["pipeline"]
-PREPROCESSOR = PIPELINE.named_steps["preprocessor"]
-XGB_MODEL = PIPELINE.named_steps["model"]
 CATEGORIES = ARTIFACT["categories"]
 DEFAULTS = ARTIFACT["defaults"]
 DEFAULT_THRESHOLD = ARTIFACT["default_threshold"]
-
-ENCODED_NAMES = [n.split("__", 1)[1] for n in PREPROCESSOR.get_feature_names_out()]
-EXPLAINER = shap.TreeExplainer(XGB_MODEL)
+LGD_ASSUMPTION = 0.60  # Severidad de pérdida estándar en crédito consumo sin garantía (60%)
 
 
-def map_to_original_feature(encoded_col: str) -> str:
-    if encoded_col in NUM_FEATURES:
-        return encoded_col
-    for cat in CAT_FEATURES:
-        if encoded_col.startswith(cat + "_"):
-            return cat
-    return encoded_col
+def get_portfolio_benchmarks() -> dict:
+    """Devuelve las medianas de cartera (pagadores vs impagos) con respaldo seguro."""
+    if "benchmarks" in ARTIFACT:
+        return ARTIFACT["benchmarks"]
+    inc = float(DEFAULTS.get("AMT_INCOME_TOTAL", 150000.0)) or 150000.0
+    cred = float(DEFAULTS.get("AMT_CREDIT", 500000.0)) or 500000.0
+    ann = float(DEFAULTS.get("AMT_ANNUITY", 25000.0)) or 25000.0
+    goods = float(DEFAULTS.get("AMT_GOODS_PRICE", 450000.0)) or 450000.0
+    return {
+        "paid": {
+            "AMT_INCOME_TOTAL": inc,
+            "AMT_CREDIT": cred,
+            "AMT_ANNUITY": ann,
+            "CREDIT_INCOME_RATIO": cred / inc,
+            "ANNUITY_INCOME_RATIO": ann / inc,
+            "CREDIT_TERM_RATIO": ann / cred,
+            "GOODS_CREDIT_RATIO": goods / cred,
+            "AGE_YEARS": float(DEFAULTS.get("AGE_YEARS", 43.5)),
+            "YEARS_EMPLOYED": float(DEFAULTS.get("YEARS_EMPLOYED", 4.5)),
+            "AMT_REQ_CREDIT_BUREAU_YEAR": float(DEFAULTS.get("AMT_REQ_CREDIT_BUREAU_YEAR", 1.0)),
+        },
+        "default": {
+            "AMT_INCOME_TOTAL": inc * 0.92,
+            "AMT_CREDIT": cred * 1.03,
+            "AMT_ANNUITY": ann * 1.08,
+            "CREDIT_INCOME_RATIO": (cred * 1.03) / (inc * 0.92),
+            "ANNUITY_INCOME_RATIO": 0.18,
+            "CREDIT_TERM_RATIO": (ann * 1.08) / (cred * 1.03),
+            "GOODS_CREDIT_RATIO": 0.85,
+            "AGE_YEARS": 35.0,
+            "YEARS_EMPLOYED": 2.5,
+            "AMT_REQ_CREDIT_BUREAU_YEAR": 2.0,
+        },
+    }
 
 
-ORIG_FEATURE_MAP = [map_to_original_feature(c) for c in ENCODED_NAMES]
-
-
-def format_feature_value(feat: str, val) -> str:
-    if pd.isna(val):
-        return "Sin dato (NaN)"
-    if feat in ("AMT_INCOME_TOTAL", "AMT_CREDIT", "AMT_ANNUITY"):
-        return f"{val:,.0f}"
-    if feat in ("ANNUITY_INCOME_RATIO", "CREDIT_TERM_RATIO", "GOODS_CREDIT_RATIO"):
-        return f"{val * 100:.1f}%"
-    if feat == "CREDIT_INCOME_RATIO":
-        return f"{val:.2f}x"
-    if feat in ("DAYS_EMPLOYED_ANOM", "REG_REGION_NOT_LIVE_REGION"):
-        return "Sí" if int(val) == 1 else "No"
-    if isinstance(val, (float, np.floating)):
-        return f"{val:.2f}"
-    return str(val)
-
-
-def build_shap_waterfall(applicant_df: pd.DataFrame, prob_default: float) -> go.Figure:
-    X_proc = PREPROCESSOR.transform(applicant_df)
-    shap_raw = np.asarray(EXPLAINER.shap_values(X_proc)).reshape(-1)
-    base_val = float(np.asarray(EXPLAINER.expected_value).reshape(-1)[0])
-
-    grouped = pd.Series(shap_raw).groupby(ORIG_FEATURE_MAP).sum()
-    ordered = grouped.reindex(grouped.abs().sort_values(ascending=False).index)
-
-    top_n = 10
-    top_contrib = ordered.iloc[:top_n]
-    others_sum = float(ordered.iloc[top_n:].sum())
-
-    labels = ["Valor base (log-odds)"]
-    measures = ["absolute"]
-    values = [base_val]
-    texts = [f"{base_val:+.2f}"]
-
-    for feat, contrib in top_contrib.items():
-        val_fmt = format_feature_value(feat, applicant_df[feat].iloc[0])
-        nice_name = FEATURE_LABELS.get(feat, feat)
-        labels.append(f"{nice_name}: {val_fmt}")
-        measures.append("relative")
-        values.append(float(contrib))
-        texts.append(f"{contrib:+.3f}")
-
-    if abs(others_sum) > 1e-4:
-        labels.append(f"Resto de variables ({len(ordered) - top_n})")
-        measures.append("relative")
-        values.append(others_sum)
-        texts.append(f"{others_sum:+.3f}")
-
-    final_log_odds = base_val + float(grouped.sum())
-    labels.append(f"Score final (PD = {prob_default * 100:.1f}%)")
-    measures.append("total")
-    values.append(0.0)
-    texts.append(f"{final_log_odds:+.2f}")
-
-    fig = go.Figure(
-        go.Waterfall(
-            orientation="h",
-            measure=measures[::-1],
-            y=labels[::-1],
-            x=values[::-1],
-            text=texts[::-1],
-            textposition="outside",
-            connector={"line": {"color": "#CBD5E1", "width": 1}},
-            increasing={"marker": {"color": "#DC2626"}},
-            decreasing={"marker": {"color": "#2563EB"}},
-            totals={"marker": {"color": "#0F172A"}},
-        )
-    )
-
-    fig.update_layout(
-        title="Explicación Local SHAP (Contribución de cada variable al riesgo)",
-        xaxis_title="Impacto en log-odds (Rojo = aumenta riesgo | Azul = reduce riesgo)",
-        yaxis_title="",
-        height=520,
-        margin={"l": 265, "r": 55, "t": 55, "b": 50},
-        template="plotly_white",
-        font={"family": "Inter, sans-serif", "color": "#0F172A"},
-        showlegend=False,
-    )
-    fig.add_vline(x=0, line_width=1, line_dash="dash", line_color="#64748B")
-    return fig
+BENCHMARKS = get_portfolio_benchmarks()
 
 
 # ==============================================================================
-# 2. INICIALIZACIÓN DE DASH (CARGA AUTOMÁTICA DE app/assets/style.css)
+# 2. FUNCIONES AUXILIARES DE FORMATO, ESCENARIOS Y GRÁFICOS
+# ==============================================================================
+def fmt_currency(val) -> str:
+    if val is None or pd.isna(val):
+        return "—"
+    return f"{val:,.0f} €".replace(",", ".")
+
+
+def fmt_pct(val, decimals: int = 1) -> str:
+    if val is None or pd.isna(val):
+        return "—"
+    return f"{val * 100:.{decimals}f} %"
+
+
+def fmt_num(val, decimals: int = 2, suffix: str = "") -> str:
+    if val is None or pd.isna(val):
+        return "—"
+    return f"{val:.{decimals}f}{suffix}"
+
+
+def classify_risk_band(pd_val: float, threshold: float) -> str:
+    if pd_val < threshold * 0.65:
+        return "Bajo"
+    if pd_val < threshold:
+        return "Moderado"
+    if pd_val < min(0.95, threshold * 1.45):
+        return "Alto"
+    return "Crítico"
+
+
+def evaluate_scenarios(base_form: dict, threshold: float) -> pd.DataFrame:
+    """Evalúa la solicitud actual y 3 alternativas realistas con el mismo modelo XGBoost."""
+    base_credit = float(base_form["AMT_CREDIT"] or 0)
+    base_annuity = float(base_form["AMT_ANNUITY"] or 0)
+
+    specs = [
+        ("Solicitud actual (100%)", 1.00, 1.00),
+        ("Plazo ampliado (-20% cuota)", 1.00, 0.80),
+        ("Crédito reducido (-20%)", 0.80, 0.80),
+        ("Crédito reducido (-35%)", 0.65, 0.65),
+    ]
+
+    rows_df = []
+    meta = []
+    for name, c_mult, a_mult in specs:
+        f_copy = dict(base_form)
+        c_val = base_credit * c_mult if base_credit > 0 else base_form["AMT_CREDIT"]
+        a_val = base_annuity * a_mult if base_annuity > 0 else base_form["AMT_ANNUITY"]
+        f_copy["AMT_CREDIT"] = c_val
+        f_copy["AMT_ANNUITY"] = a_val
+        rows_df.append(build_single_applicant_df(f_copy))
+        meta.append((name, c_val, a_val))
+
+    batch_df = pd.concat(rows_df, ignore_index=True)
+    probs = PIPELINE.predict_proba(batch_df)[:, 1]
+
+    records = []
+    for idx, (name, c_val, a_val) in enumerate(meta):
+        pd_val = float(probs[idx])
+        c_num = float(c_val) if c_val is not None and pd.notna(c_val) else np.nan
+        a_num = float(a_val) if a_val is not None and pd.notna(a_val) else np.nan
+        el_val = c_num * pd_val * LGD_ASSUMPTION if pd.notna(c_num) else np.nan
+        records.append({
+            "Escenario": name,
+            "Importe": c_num,
+            "Cuota": a_num,
+            "Esfuerzo": float(batch_df.loc[idx, "ANNUITY_INCOME_RATIO"]),
+            "Credito_Ingresos": float(batch_df.loc[idx, "CREDIT_INCOME_RATIO"]),
+            "Cobertura": float(batch_df.loc[idx, "GOODS_CREDIT_RATIO"]),
+            "PD": pd_val,
+            "EL": el_val,
+            "Decision": "Aprobar" if pd_val < threshold else "Denegar",
+        })
+
+    return pd.DataFrame(records)
+
+
+def build_hbar_chart(df: pd.DataFrame, x_col: str, y_col: str, title: str, x_title: str,
+                     is_pct: bool = False, ref_line: float = None, ref_label: str = "",
+                     ascending: bool = True, bar_color: str = "#1E40AF") -> go.Figure:
+    """Gráfico de barras horizontales limpio y minimalista estilo informe ejecutivo."""
+    plot_df = df.sort_values(x_col, ascending=ascending).copy()
+    x_vals = plot_df[x_col] * 100.0 if is_pct else plot_df[x_col]
+
+    if is_pct:
+        text_labels = [f"{v:.1f} %" if pd.notna(v) else "—" for v in x_vals]
+    else:
+        text_labels = [fmt_currency(v) for v in x_vals]
+
+    fig = go.Figure(
+        go.Bar(
+            x=x_vals,
+            y=plot_df[y_col],
+            orientation="h",
+            marker={"color": bar_color, "line": {"width": 0}},
+            text=text_labels,
+            textposition="outside",
+            cliponaxis=False,
+        )
+    )
+
+    if ref_line is not None:
+        fig.add_vline(
+            x=ref_line,
+            line_width=2,
+            line_dash="dash",
+            line_color="#0B1F3A",
+            annotation_text=ref_label,
+            annotation_position="top right",
+            annotation_font={"color": "#0B1F3A", "size": 12},
+        )
+
+    max_x = float(np.nanmax(x_vals)) if len(x_vals) and not np.all(np.isnan(x_vals)) else 1.0
+    if ref_line is not None:
+        max_x = max(max_x, ref_line)
+
+    fig.update_layout(
+        title={"text": title, "font": {"size": 18, "color": "#0B1F3A"}, "x": 0.01},
+        xaxis_title=x_title,
+        yaxis_title="",
+        xaxis={
+            "range": [0, max_x * 1.22 if max_x > 0 else 100],
+            "gridcolor": "#E2E8F0",
+            "zerolinecolor": "#1E40AF",
+        },
+        yaxis={"automargin": True},
+        plot_bgcolor="#F8FAFC",
+        paper_bgcolor="#FFFFFF",
+        font={"family": "Inter, sans-serif", "color": "#1E293B", "size": 12},
+        height=320,
+        margin={"l": 20, "r": 45, "t": 58, "b": 48},
+        showlegend=False,
+    )
+    return fig
+
+
+def build_sensitivity_chart(base_form: dict, threshold: float) -> go.Figure:
+    """Curva de sensibilidad: evolución de la PD (%) según importe del crédito solicitado."""
+    base_credit = float(base_form["AMT_CREDIT"] or 0)
+    base_annuity = float(base_form["AMT_ANNUITY"] or 0)
+
+    if base_credit <= 0:
+        fig = go.Figure()
+        fig.update_layout(
+            title="Introduce un importe de crédito mayor que 0 para simular la curva de sensibilidad.",
+            height=340,
+            paper_bgcolor="#FFFFFF",
+            plot_bgcolor="#F8FAFC",
+        )
+        return fig
+
+    multipliers = np.linspace(0.25, 1.75, 19)
+    credits = base_credit * multipliers
+
+    # Curva 1: cuota proporcional al importe | Curva 2: plazo ampliado (-20% cuota)
+    rows_prop, rows_ext = [], []
+    for mult, c_val in zip(multipliers, credits):
+        f1 = dict(base_form)
+        f1["AMT_CREDIT"] = float(c_val)
+        f1["AMT_ANNUITY"] = float(base_annuity * mult) if base_annuity > 0 else base_form["AMT_ANNUITY"]
+        rows_prop.append(build_single_applicant_df(f1))
+
+        f2 = dict(base_form)
+        f2["AMT_CREDIT"] = float(c_val)
+        f2["AMT_ANNUITY"] = float(base_annuity * mult * 0.80) if base_annuity > 0 else base_form["AMT_ANNUITY"]
+        rows_ext.append(build_single_applicant_df(f2))
+
+    pd_prop = PIPELINE.predict_proba(pd.concat(rows_prop, ignore_index=True))[:, 1] * 100.0
+    pd_ext = PIPELINE.predict_proba(pd.concat(rows_ext, ignore_index=True))[:, 1] * 100.0
+
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=credits,
+            y=pd_prop,
+            mode="lines",
+            name="Plazo actual (cuota proporcional)",
+            line={"color": "#0B1F3A", "width": 3},
+        )
+    )
+    fig.add_trace(
+        go.Scatter(
+            x=credits,
+            y=pd_ext,
+            mode="lines",
+            name="Plazo ampliado (-20% cuota)",
+            line={"color": "#3B82F6", "width": 2.5},
+        )
+    )
+
+    # Línea horizontal del umbral de decisión
+    fig.add_hline(
+        y=threshold * 100.0,
+        line_width=2,
+        line_dash="dash",
+        line_color="#1E3A8A",
+        annotation_text=f"Umbral = {threshold * 100:.0f} %",
+        annotation_position="top left",
+        annotation_font={"color": "#1E3A8A", "size": 12},
+    )
+
+    # Línea vertical del importe actual solicitado
+    fig.add_vline(
+        x=base_credit,
+        line_width=2,
+        line_dash="dot",
+        line_color="#B45309",
+        annotation_text=f"Crédito actual: {fmt_currency(base_credit)}",
+        annotation_position="top",
+        annotation_font={"color": "#78350F", "size": 12},
+    )
+
+    max_y = max(float(np.max(pd_prop)), float(np.max(pd_ext)), threshold * 100.0)
+    fig.update_layout(
+        title={"text": "Probabilidad de Impago (PD) según importe del crédito", "font": {"size": 18, "color": "#0B1F3A"}, "x": 0.01},
+        xaxis_title="Importe del crédito (€)",
+        yaxis_title="Probabilidad de Impago (%)",
+        yaxis={"range": [0, min(100, max_y * 1.20 + 5)], "gridcolor": "#E2E8F0"},
+        xaxis={"gridcolor": "#E2E8F0"},
+        plot_bgcolor="#F8FAFC",
+        paper_bgcolor="#FFFFFF",
+        font={"family": "Inter, sans-serif", "color": "#1E293B", "size": 12},
+        legend={"orientation": "h", "yanchor": "bottom", "y": -0.25, "xanchor": "center", "x": 0.5},
+        height=400,
+        margin={"l": 55, "r": 35, "t": 65, "b": 75},
+    )
+    return fig
+
+
+def build_scenarios_table(sc_df: pd.DataFrame):
+    """Tabla limpia comparando los 4 escenarios de financiación."""
+    header = html.Thead(
+        html.Tr([
+            html.Th("Escenario"),
+            html.Th("Importe crédito"),
+            html.Th("Cuota anual"),
+            html.Th("Esfuerzo cuota"),
+            html.Th("Créd. / Ingresos"),
+            html.Th("Prob. Impago (PD)"),
+            html.Th("Pérdida Esperada (EL)"),
+            html.Th("Decisión"),
+        ])
+    )
+    body_rows = []
+    for _, r in sc_df.iterrows():
+        badge_cls = "status-badge status-approve" if r["Decision"] == "Aprobar" else "status-badge status-reject"
+        body_rows.append(
+            html.Tr([
+                html.Td(r["Escenario"], className="fw-semibold"),
+                html.Td(fmt_currency(r["Importe"])),
+                html.Td(fmt_currency(r["Cuota"])),
+                html.Td(fmt_pct(r["Esfuerzo"])),
+                html.Td(fmt_num(r["Credito_Ingresos"], 2, "x")),
+                html.Td(fmt_pct(r["PD"]), className="fw-semibold"),
+                html.Td(fmt_currency(r["EL"])),
+                html.Td(html.Span(r["Decision"], className=badge_cls)),
+            ])
+        )
+    return html.Div(
+        html.Table([header, html.Tbody(body_rows)], className="report-table"),
+        className="table-responsive",
+    )
+
+
+def build_benchmark_table(applicant_df: pd.DataFrame):
+    """Tabla técnica comparando al solicitante actual frente a las medianas de cartera."""
+    row = applicant_df.iloc[0]
+    paid = BENCHMARKS["paid"]
+    default = BENCHMARKS["default"]
+
+    specs = [
+        ("Ingresos anuales", "€", "AMT_INCOME_TOTAL", "currency"),
+        ("Importe del crédito", "€", "AMT_CREDIT", "currency"),
+        ("Cuota anual", "€", "AMT_ANNUITY", "currency"),
+        ("Tasa de esfuerzo (Cuota / Ingresos)", "%", "ANNUITY_INCOME_RATIO", "pct"),
+        ("Ratio Crédito / Ingresos", "veces", "CREDIT_INCOME_RATIO", "ratio"),
+        ("Cobertura del bien (Bien / Crédito)", "%", "GOODS_CREDIT_RATIO", "pct"),
+        ("Edad del solicitante", "años", "AGE_YEARS", "num1"),
+        ("Antigüedad laboral", "años", "YEARS_EMPLOYED", "num1"),
+        ("Consultas al buró (último año)", "consultas", "AMT_REQ_CREDIT_BUREAU_YEAR", "int"),
+    ]
+
+    def format_by_kind(val, kind):
+        if val is None or pd.isna(val):
+            return "—"
+        if kind == "currency":
+            return fmt_currency(val)
+        if kind == "pct":
+            return fmt_pct(val)
+        if kind == "ratio":
+            return f"{val:.2f}"
+        if kind == "num1":
+            return f"{val:.1f}"
+        return f"{int(round(val))}"
+
+    def format_diff(curr, ref, kind):
+        if curr is None or ref is None or pd.isna(curr) or pd.isna(ref):
+            return "—"
+        diff = curr - ref
+        sign = "+" if diff > 0 else ""
+        if kind == "currency":
+            return f"{sign}{diff:,.0f} €".replace(",", ".")
+        if kind == "pct":
+            return f"{sign}{diff * 100:.1f} pp"
+        if kind == "ratio":
+            return f"{sign}{diff:.2f}"
+        if kind == "num1":
+            return f"{sign}{diff:.1f}"
+        return f"{sign}{int(round(diff))}"
+
+    header = html.Thead(
+        html.Tr([
+            html.Th("Indicador"),
+            html.Th("Unidad"),
+            html.Th("Solicitante actual"),
+            html.Th("Mediana pagadores"),
+            html.Th("Mediana impagos"),
+            html.Th("Variación vs. pagadores"),
+        ])
+    )
+    body_rows = []
+    for label, unit, col, kind in specs:
+        curr_v = row[col]
+        paid_v = paid.get(col, np.nan)
+        def_v = default.get(col, np.nan)
+        body_rows.append(
+            html.Tr([
+                html.Td(label, className="fw-semibold"),
+                html.Td(unit, className="text-muted"),
+                html.Td(format_by_kind(curr_v, kind), className="fw-semibold"),
+                html.Td(format_by_kind(paid_v, kind)),
+                html.Td(format_by_kind(def_v, kind)),
+                html.Td(format_diff(curr_v, paid_v, kind)),
+            ])
+        )
+    return html.Div(
+        html.Table([header, html.Tbody(body_rows)], className="report-table"),
+        className="table-responsive",
+    )
+
+
+def make_kpi_card(label: str, value: str, value_class: str = ""):
+    return html.Div(
+        [
+            html.Div(label, className="exec-kpi-label"),
+            html.Div(value, className=f"exec-kpi-value {value_class}".strip()),
+        ],
+        className="exec-kpi-card",
+    )
+
+
+# ==============================================================================
+# 3. INICIALIZACIÓN DE DASH (CARGA AUTOMÁTICA DE app/assets/style.css)
 # ==============================================================================
 app = dash.Dash(
     __name__,
@@ -165,7 +452,7 @@ def step_header(number: str, title: str, subtitle: str):
 
 
 # ==============================================================================
-# 3. LAYOUT VERTICAL: BANNER -> PRESENTACIÓN -> 4 PASOS -> BOTÓN -> RESULTADOS
+# 4. LAYOUT VERTICAL: BANNER -> PRESENTACIÓN -> 4 PASOS -> BOTÓN -> INFORME
 # ==============================================================================
 app.layout = html.Div(
     className="page-wrapper",
@@ -174,24 +461,24 @@ app.layout = html.Div(
         html.Header(
             className="hero-header",
             children=[
-                html.Span("CREDIT ANALYTICS · XAI", className="hero-kicker"),
+                html.Span("CREDIT ANALYTICS · MACHINE LEARNING", className="hero-kicker"),
                 html.H1("CreditRisk", className="hero-title"),
                 html.P(
-                    "Evaluación inteligente y explicable del riesgo de impago en solicitudes de crédito.",
+                    "Evaluación inteligente y análisis de escenarios del riesgo de impago en solicitudes de crédito.",
                     className="hero-subtitle",
                 ),
                 html.Div(
                     className="hero-pills",
                     children=[
                         html.Span("Modelo XGBoost", className="hero-pill"),
-                        html.Span("Explicabilidad SHAP", className="hero-pill"),
+                        html.Span("Simulación de escenarios", className="hero-pill"),
                         html.Span("Decisión basada en coste", className="hero-pill"),
                     ],
                 ),
             ],
         ),
 
-        # Bloque blanco inferior: en qué consiste el proyecto + 3 pilares visuales
+        # Bloque blanco inferior: explicación del trabajo + 2 pilares visuales
         html.Section(
             className="intro-card",
             children=[
@@ -201,13 +488,13 @@ app.layout = html.Div(
                         html.Div(
                             children=[
                                 html.Span("EN QUÉ CONSISTE", className="intro-kicker"),
-                                html.H2("Scoring crediticio transparente", className="intro-title"),
+                                html.H2("Scoring crediticio orientado a decisión", className="intro-title"),
                                 html.P(
-                                    f"Este proyecto estima la probabilidad de impago (PD) de un cliente "
-                                    f"combinando capacidad financiera, estabilidad laboral y scores externos "
+                                    f"Esta aplicación estima la probabilidad de impago (PD) de una solicitud "
+                                    f"combinando capacidad financiera, historial de buró y estabilidad laboral "
                                     f"(entrenado sobre {ARTIFACT['n_train_rows']:,} solicitudes). Además de "
-                                    f"recomendar si aprobar o denegar según el umbral de riesgo, desglosa "
-                                    f"mediante SHAP qué variables justifican exactamente cada decisión.",
+                                    f"recomendar si aprobar o denegar bajo el umbral elegido, simula escenarios "
+                                    f"alternativos de importe y plazo y compara el perfil frente a la cartera histórica.",
                                     className="intro-text",
                                 ),
                             ]
@@ -227,13 +514,6 @@ app.layout = html.Div(
                                     children=[
                                         html.Span("Política de riesgo", className="pillar-tag"),
                                         html.H3(f"Umbral {int(DEFAULT_THRESHOLD * 100)}%", className="pillar-label"),
-                                    ],
-                                ),
-                                html.Div(
-                                    className="pillar-card pillar-3",
-                                    children=[
-                                        html.Span("Caja blanca", className="pillar-tag"),
-                                        html.H3("SHAP Local", className="pillar-label"),
                                     ],
                                 ),
                             ],
@@ -273,21 +553,14 @@ app.layout = html.Div(
             ],
         ),
 
-        # PASO 2: Scores externos y buró
+        # PASO 2: Historial en buró
         html.Section(
             className="step-card",
             children=[
                 step_header(
                     "2",
-                    "Scores Externos e Historial en Buró",
-                    "Puedes dejar vacío cualquier score externo: XGBoost gestionará el valor ausente (NaN) de forma nativa.",
-                ),
-                dbc.Row(
-                    [
-                        dbc.Col([dbc.Label("Score Externo 1 (0 a 1)"), dbc.Input(id="in-ext1", type="number", value=DEFAULTS["EXT_SOURCE_1"], min=0, max=1, step="any", placeholder="Opcional (NaN)")], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Score Externo 2 (0 a 1)"), dbc.Input(id="in-ext2", type="number", value=DEFAULTS["EXT_SOURCE_2"], min=0, max=1, step="any", placeholder="Opcional (NaN)")], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Score Externo 3 (0 a 1)"), dbc.Input(id="in-ext3", type="number", value=DEFAULTS["EXT_SOURCE_3"], min=0, max=1, step="any", placeholder="Opcional (NaN)")], md=4, className="mb-3"),
-                    ]
+                    "Historial en Buró de Crédito",
+                    "Número de consultas registradas sobre el solicitante. Los scores externos se omiten y XGBoost gestiona su ausencia de forma nativa.",
                 ),
                 dbc.Row(
                     [
@@ -358,7 +631,7 @@ app.layout = html.Div(
             ],
         ),
 
-        # PASO 4: Umbral de riesgo y botón de análisis
+        # PASO 4: Política de riesgo y botón de análisis
         html.Section(
             className="step-card",
             children=[
@@ -391,71 +664,72 @@ app.layout = html.Div(
             ],
         ),
 
-        # BLOQUE DE RESULTADOS (oculto hasta pulsar el botón; aparece justo debajo)
+        # ======================================================================
+        # FASE DE RESULTADOS (OCULTA HASTA PULSAR ANALIZAR; ESTILO INFORME)
+        # ======================================================================
         dcc.Loading(
             type="dot",
             color="#1D4ED8",
-            children=html.Section(
+            children=html.Div(
                 id="results-section",
                 className="results-wrapper",
                 style={"display": "none"},
                 children=[
-                    html.H3("Resultado del Análisis de Riesgo", className="results-divider-title"),
-                    dbc.Row(
-                        [
-                            dbc.Col(
-                                html.Div(
-                                    [
-                                        html.Div("Probabilidad de Default (PD)", className="kpi-label"),
-                                        html.P(id="out-prob", className="kpi-value"),
-                                    ],
-                                    className="kpi-card",
-                                ),
-                                md=4,
-                                className="mb-3",
-                            ),
-                            dbc.Col(
-                                html.Div(
-                                    [
-                                        html.Div("Umbral Aplicado", className="kpi-label"),
-                                        html.P(id="out-threshold", className="kpi-value"),
-                                    ],
-                                    className="kpi-card",
-                                ),
-                                md=4,
-                                className="mb-3",
-                            ),
-                            dbc.Col(
-                                html.Div(
-                                    id="decision-card",
-                                    className="kpi-card",
-                                    children=[
-                                        html.Div("Decisión Sugerida", className="kpi-label"),
-                                        html.P(id="out-decision", className="kpi-value"),
-                                    ],
-                                ),
-                                md=4,
-                                className="mb-3",
-                            ),
-                        ]
-                    ),
+                    # SECCIÓN 5: Recomendación crediticia + 5 KPIs + Callout + Tabla de escenarios
+                    html.Div("5. Recomendación crediticia", className="section-banner"),
+                    html.Div(id="out-top-kpis", className="kpi-grid-5"),
+                    html.Div(id="out-summary-callout", className="summary-callout"),
+                    html.Div(id="out-scenarios-table", className="table-card"),
+
+                    # Gráfico 1: Ranking de escenarios por PD
                     html.Div(
-                        className="step-card",
+                        className="chart-card",
+                        children=[dcc.Graph(id="out-chart-pd", figure=go.Figure(), config={"displayModeBar": False})],
+                    ),
+
+                    # Gráfico 2: Curva de sensibilidad de la PD según importe del crédito
+                    html.Div(
+                        className="sensitivity-block",
                         children=[
-                            html.H6("Ratios Financieros Calculados", className="step-title mb-3"),
-                            html.Div(id="out-ratios"),
+                            html.H5("Probabilidad de impago según importe del crédito", className="subblock-title"),
+                            html.P(
+                                "Las curvas muestran cómo evoluciona la probabilidad estimada de impago al variar el importe solicitado. "
+                                "La línea horizontal marca el umbral de decisión aplicado y la línea vertical indica el importe actual.",
+                                className="subblock-desc",
+                            ),
+                            html.Div(
+                                className="chart-card",
+                                children=[dcc.Graph(id="out-chart-sensitivity", figure=go.Figure(), config={"displayModeBar": False})],
+                            ),
                         ],
                     ),
+
+                    # Gráficos 3 y 4 apilados: Tasa de esfuerzo y Pérdida esperada (EL)
                     html.Div(
-                        className="step-card",
-                        children=[
-                            dcc.Graph(
-                                id="out-shap-graph",
-                                figure=go.Figure(),
-                                config={"displayModeBar": False},
-                            )
-                        ],
+                        className="chart-card",
+                        children=[dcc.Graph(id="out-chart-effort", figure=go.Figure(), config={"displayModeBar": False})],
                     ),
+                    html.Div(
+                        className="chart-card",
+                        children=[dcc.Graph(id="out-chart-el", figure=go.Figure(), config={"displayModeBar": False})],
+                    ),
+
+                    # SECCIÓN 6: Comparativa frente a la cartera histórica
+                    html.Div("6. Comparativa del perfil frente a la cartera", className="section-banner mt-4"),
+                    html.P(
+                        "Comparación entre los indicadores financieros y demográficos del solicitante actual y las medianas históricas "
+                        "de clientes pagadores y de impagos en el conjunto de entrenamiento.",
+                        className="subblock-desc",
+                    ),
+                    html.Div(id="out-benchmark-table", className="table-card"),
+
+                    # SECCIÓN 7: Resumen final de decisión (cuadrícula 2x3)
+                    html.Div("7. Resumen final de decisión", className="section-banner mt-4"),
+                    html.P(
+                        "Síntesis de la alternativa recomendada bajo el perfil introducido y el umbral de riesgo seleccionado.",
+                        className="subblock-desc",
+                    ),
+                    html.Div(id="out-final-summary", className="kpi-grid-3"),
                 ],
             ),
         ),
@@ -464,16 +738,19 @@ app.layout = html.Div(
 
 
 # ==============================================================================
-# 4. CALLBACK PRINCIPAL DE SCORING + EXPLICABILIDAD LOCAL
+# 5. CALLBACK PRINCIPAL DE SCORING, ESCENARIOS, GRÁFICOS Y TABLAS
 # ==============================================================================
 @app.callback(
     Output("results-section", "style"),
-    Output("out-prob", "children"),
-    Output("out-threshold", "children"),
-    Output("out-decision", "children"),
-    Output("decision-card", "className"),
-    Output("out-ratios", "children"),
-    Output("out-shap-graph", "figure"),
+    Output("out-top-kpis", "children"),
+    Output("out-summary-callout", "children"),
+    Output("out-scenarios-table", "children"),
+    Output("out-chart-pd", "figure"),
+    Output("out-chart-sensitivity", "figure"),
+    Output("out-chart-effort", "figure"),
+    Output("out-chart-el", "figure"),
+    Output("out-benchmark-table", "children"),
+    Output("out-final-summary", "children"),
     Input("btn-predict", "n_clicks"),
     Input("in-threshold", "value"),
     State("in-income", "value"),
@@ -482,9 +759,6 @@ app.layout = html.Div(
     State("in-goods", "value"),
     State("in-contract", "value"),
     State("in-income-type", "value"),
-    State("in-ext1", "value"),
-    State("in-ext2", "value"),
-    State("in-ext3", "value"),
     State("in-req-year", "value"),
     State("in-req-mon", "value"),
     State("in-age", "value"),
@@ -503,12 +777,12 @@ app.layout = html.Div(
 def evaluate_applicant(
     n_clicks, threshold,
     income, credit, annuity, goods, contract, income_type,
-    ext1, ext2, ext3, req_year, req_mon,
+    req_year, req_mon,
     age, emp, children, id_pub, phone, region, emp_anom, reg_diff,
     education, family, housing, occupation,
 ):
     if not n_clicks:
-        return ({"display": "none"}, no_update, no_update, no_update, no_update, no_update, no_update)
+        return ({"display": "none"},) + (no_update,) * 9
 
     form_data = {
         "AMT_INCOME_TOTAL": income,
@@ -517,9 +791,9 @@ def evaluate_applicant(
         "AMT_GOODS_PRICE": goods,
         "NAME_CONTRACT_TYPE": contract,
         "NAME_INCOME_TYPE": income_type,
-        "EXT_SOURCE_1": ext1,
-        "EXT_SOURCE_2": ext2,
-        "EXT_SOURCE_3": ext3,
+        "EXT_SOURCE_1": None,
+        "EXT_SOURCE_2": None,
+        "EXT_SOURCE_3": None,
         "AMT_REQ_CREDIT_BUREAU_YEAR": req_year,
         "AMT_REQ_CREDIT_BUREAU_MON": req_mon,
         "AGE_YEARS": age,
@@ -537,75 +811,128 @@ def evaluate_applicant(
     }
 
     applicant_df = build_single_applicant_df(form_data)
-    prob_default = float(PIPELINE.predict_proba(applicant_df)[0, 1])
+    sc_df = evaluate_scenarios(form_data, threshold)
 
-    is_rejected = prob_default >= threshold
-    decision_text = "DENEGAR" if is_rejected else "APROBAR"
-    decision_card_class = "kpi-card decision-reject" if is_rejected else "kpi-card decision-approve"
+    # Fila de la solicitud actual (escenario 0)
+    curr = sc_df.iloc[0]
+    curr_pd = float(curr["PD"])
+    is_approved = curr_pd < threshold
+    risk_band = classify_risk_band(curr_pd, threshold)
 
-    ratios_grid = dbc.Row(
-        [
-            dbc.Col(
-                html.Div(
-                    [
-                        html.Span("Crédito / Ingresos", className="ratio-pill-label"),
-                        html.Span(format_feature_value("CREDIT_INCOME_RATIO", applicant_df["CREDIT_INCOME_RATIO"].iloc[0]), className="ratio-pill-value"),
-                    ],
-                    className="ratio-pill",
-                ),
-                xs=6,
-                md=3,
-                className="mb-2",
-            ),
-            dbc.Col(
-                html.Div(
-                    [
-                        html.Span("Esfuerzo de cuota", className="ratio-pill-label"),
-                        html.Span(format_feature_value("ANNUITY_INCOME_RATIO", applicant_df["ANNUITY_INCOME_RATIO"].iloc[0]), className="ratio-pill-value"),
-                    ],
-                    className="ratio-pill",
-                ),
-                xs=6,
-                md=3,
-                className="mb-2",
-            ),
-            dbc.Col(
-                html.Div(
-                    [
-                        html.Span("Carga anual", className="ratio-pill-label"),
-                        html.Span(format_feature_value("CREDIT_TERM_RATIO", applicant_df["CREDIT_TERM_RATIO"].iloc[0]), className="ratio-pill-value"),
-                    ],
-                    className="ratio-pill",
-                ),
-                xs=6,
-                md=3,
-                className="mb-2",
-            ),
-            dbc.Col(
-                html.Div(
-                    [
-                        html.Span("Cobertura del bien", className="ratio-pill-label"),
-                        html.Span(format_feature_value("GOODS_CREDIT_RATIO", applicant_df["GOODS_CREDIT_RATIO"].iloc[0]), className="ratio-pill-value"),
-                    ],
-                    className="ratio-pill",
-                ),
-                xs=6,
-                md=3,
-                className="mb-2",
-            ),
-        ]
+    # 1) 5 Tarjetas KPI principales
+    top_kpis = [
+        make_kpi_card("Decisión sugerida", "Aprobar" if is_approved else "Denegar", "text-approve" if is_approved else "text-reject"),
+        make_kpi_card("Prob. de impago (PD)", fmt_pct(curr_pd)),
+        make_kpi_card("Nivel de riesgo", risk_band),
+        make_kpi_card("Tasa de esfuerzo", fmt_pct(curr["Esfuerzo"])),
+        make_kpi_card("Pérdida esperada (EL)", fmt_currency(curr["EL"])),
+    ]
+
+    # Selección de la alternativa recomendada para el resumen y el texto narrativo
+    approved_opts = sc_df[sc_df["PD"] < threshold]
+    if is_approved:
+        rec_row = curr
+        rec_name = "Solicitud actual (100%)"
+        rec_verdict = "Aprobar operación"
+        alt_sentence = (
+            f"La solicitud actual se sitúa {abs(curr_pd - threshold) * 100:.1f} puntos porcentuales por debajo "
+            f"del umbral fijado ({threshold * 100:.0f} %), por lo que resulta viable bajo la política de riesgo seleccionada."
+        )
+    elif len(approved_opts) > 0:
+        rec_row = approved_opts.sort_values(["Importe", "PD"], ascending=[False, True]).iloc[0]
+        rec_name = rec_row["Escenario"]
+        rec_verdict = "Aprobar con ajuste"
+        alt_sentence = (
+            f"La solicitud actual supera el umbral fijado ({threshold * 100:.0f} %), pero la alternativa "
+            f"«{rec_name}» reduce la probabilidad de impago hasta {fmt_pct(rec_row['PD'])}, "
+            f"permitiendo aprobar un importe de {fmt_currency(rec_row['Importe'])} con un esfuerzo de cuota de {fmt_pct(rec_row['Esfuerzo'])}."
+        )
+    else:
+        rec_row = sc_df.sort_values("PD", ascending=True).iloc[0]
+        rec_name = "Denegar / Revisión manual"
+        rec_verdict = "Denegar operación"
+        alt_sentence = (
+            f"Ninguno de los escenarios simulados logra situarse por debajo del umbral del {threshold * 100:.0f} % "
+            f"(la opción de menor riesgo, «{rec_row['Escenario']}», mantiene una PD de {fmt_pct(rec_row['PD'])}), "
+            f"por lo que se recomienda denegar o exigir garantías adicionales."
+        )
+
+    # 2) Caja de texto narrativa (callout)
+    callout_text = html.P(
+        f"Para una solicitud de {fmt_currency(curr['Importe'])} con ingresos anuales de {fmt_currency(income)} "
+        f"y una cuota estimada de {fmt_currency(curr['Cuota'])} (tasa de esfuerzo del {fmt_pct(curr['Esfuerzo'])}), "
+        f"el modelo XGBoost estima una probabilidad de impago (PD) del {fmt_pct(curr_pd)}, catalogada como riesgo {risk_band.lower()}, "
+        f"con una pérdida esperada estimada de {fmt_currency(curr['EL'])} asumiendo una severidad (LGD) del {int(LGD_ASSUMPTION * 100)} %. "
+        f"{alt_sentence} El resultado debe interpretarse como apoyo cuantitativo a la decisión bajo los parámetros introducidos.",
+        className="mb-0",
     )
 
-    fig = build_shap_waterfall(applicant_df, prob_default)
+    # 3) Tablas
+    scenarios_table = build_scenarios_table(sc_df)
+    benchmark_table = build_benchmark_table(applicant_df)
+
+    # 4) Gráficos sencillos y claros
+    fig_pd = build_hbar_chart(
+        sc_df,
+        x_col="PD",
+        y_col="Escenario",
+        title="Comparativa de escenarios por Probabilidad de Impago (PD)",
+        x_title="Probabilidad de Impago (%)",
+        is_pct=True,
+        ref_line=threshold * 100.0,
+        ref_label=f"Umbral ({threshold * 100:.0f} %)",
+        ascending=False,
+        bar_color="#1E40AF",
+    )
+
+    fig_sens = build_sensitivity_chart(form_data, threshold)
+
+    fig_effort = build_hbar_chart(
+        sc_df,
+        x_col="Esfuerzo",
+        y_col="Escenario",
+        title="Tasa de esfuerzo financiero (Cuota / Ingresos) por escenario",
+        x_title="Tasa de esfuerzo (%)",
+        is_pct=True,
+        ref_line=30.0,
+        ref_label="Ref. prudencial (30 %)",
+        ascending=False,
+        bar_color="#2563EB",
+    )
+
+    fig_el = build_hbar_chart(
+        sc_df,
+        x_col="EL",
+        y_col="Escenario",
+        title=f"Pérdida esperada estimada (EL, LGD {int(LGD_ASSUMPTION * 100)} %) por escenario",
+        x_title="Pérdida esperada (€)",
+        is_pct=False,
+        ascending=False,
+        bar_color="#0F294A",
+    )
+
+    # 5) Resumen final 2x3
+    verdict_cls = "text-approve" if rec_verdict != "Denegar operación" else "text-reject"
+    final_summary = [
+        make_kpi_card("Alternativa recomendada", rec_name),
+        make_kpi_card("Importe recomendado", fmt_currency(rec_row["Importe"])),
+        make_kpi_card("Cuota anual estimada", fmt_currency(rec_row["Cuota"])),
+        make_kpi_card("Prob. de impago (PD)", fmt_pct(rec_row["PD"])),
+        make_kpi_card("Tasa de esfuerzo", fmt_pct(rec_row["Esfuerzo"])),
+        make_kpi_card("Veredicto final", rec_verdict, verdict_cls),
+    ]
 
     return (
         {"display": "block"},
-        f"{prob_default * 100:.1f}%",
-        f"{threshold * 100:.0f}%",
-        decision_text,
-        decision_card_class,
-        ratios_grid,
-        fig,
+        top_kpis,
+        callout_text,
+        scenarios_table,
+        fig_pd,
+        fig_sens,
+        fig_effort,
+        fig_el,
+        benchmark_table,
+        final_summary,
     )
 
 
