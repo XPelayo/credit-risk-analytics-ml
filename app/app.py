@@ -140,7 +140,7 @@ def build_shap_waterfall(applicant_df: pd.DataFrame, prob_default: float) -> go.
 app = dash.Dash(
     __name__,
     external_stylesheets=[dbc.themes.FLATLY],
-    title="Clasificador de Riesgo de Crédito Explicable",
+    title="CreditRisk — Clasificador de Riesgo de Crédito Explicable",
 )
 server = app.server
 
@@ -165,12 +165,12 @@ def step_header(number: str, title: str, subtitle: str):
 
 
 # ==============================================================================
-# 3. LAYOUT VERTICAL PASO A PASO -> BOTÓN -> RESULTADOS ABAJO
+# 3. LAYOUT VERTICAL: BANNER -> PRESENTACIÓN -> 4 PASOS -> BOTÓN -> RESULTADOS
 # ==============================================================================
 app.layout = html.Div(
     className="page-wrapper",
     children=[
-        # Cabecera principal estilo banner degradado
+        # Cabecera principal con degradado azul
         html.Header(
             className="hero-header",
             children=[
@@ -191,7 +191,7 @@ app.layout = html.Div(
             ],
         ),
 
-        # Bloque blanco inferior: explicación del trabajo + 3 pilares visuales
+        # Bloque blanco inferior: en qué consiste el proyecto + 3 pilares visuales
         html.Section(
             className="intro-card",
             children=[
@@ -242,7 +242,6 @@ app.layout = html.Div(
                 )
             ],
         ),
-       
 
         # PASO 1: Datos financieros
         html.Section(
@@ -255,14 +254,14 @@ app.layout = html.Div(
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Ingresos anuales"), dbc.Input(id="in-income", type="number", value=DEFAULTS["AMT_INCOME_TOTAL"], min=1000, step="any")], md=6, className="mb-3"),
-                        dbc.Col([dbc.Label("Importe del crédito solicitado"), dbc.Input(id="in-credit", type="number", value=DEFAULTS["AMT_CREDIT"], min=1000, step="any")], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Ingresos anuales"), dbc.Input(id="in-income", type="number", value=DEFAULTS["AMT_INCOME_TOTAL"], min=0, step="any")], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Importe del crédito solicitado"), dbc.Input(id="in-credit", type="number", value=DEFAULTS["AMT_CREDIT"], min=0, step="any")], md=6, className="mb-3"),
                     ]
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Cuota anual estimada"), dbc.Input(id="in-annuity", type="number", value=DEFAULTS["AMT_ANNUITY"], min=500, step="any")], md=6, className="mb-3"),
-                        dbc.Col([dbc.Label("Precio del bien financiado"), dbc.Input(id="in-goods", type="number", value=DEFAULTS["AMT_GOODS_PRICE"], min=1000, step="any")], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Cuota anual estimada"), dbc.Input(id="in-annuity", type="number", value=DEFAULTS["AMT_ANNUITY"], min=0, step="any")], md=6, className="mb-3"),
+                        dbc.Col([dbc.Label("Precio del bien financiado"), dbc.Input(id="in-goods", type="number", value=DEFAULTS["AMT_GOODS_PRICE"], min=0, step="any")], md=6, className="mb-3"),
                     ]
                 ),
                 dbc.Row(
@@ -285,15 +284,15 @@ app.layout = html.Div(
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Score Externo 1 (0 a 1)"), dbc.Input(id="in-ext1", type="number", value=DEFAULTS["EXT_SOURCE_1"], min=0, max=1, step=0.01, placeholder="Opcional (NaN)")], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Score Externo 2 (0 a 1)"), dbc.Input(id="in-ext2", type="number", value=DEFAULTS["EXT_SOURCE_2"], min=0, max=1, step=0.01, placeholder="Opcional (NaN)")], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Score Externo 3 (0 a 1)"), dbc.Input(id="in-ext3", type="number", value=DEFAULTS["EXT_SOURCE_3"], min=0, max=1, step=0.01, placeholder="Opcional (NaN)")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Score Externo 1 (0 a 1)"), dbc.Input(id="in-ext1", type="number", value=DEFAULTS["EXT_SOURCE_1"], min=0, max=1, step="any", placeholder="Opcional (NaN)")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Score Externo 2 (0 a 1)"), dbc.Input(id="in-ext2", type="number", value=DEFAULTS["EXT_SOURCE_2"], min=0, max=1, step="any", placeholder="Opcional (NaN)")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Score Externo 3 (0 a 1)"), dbc.Input(id="in-ext3", type="number", value=DEFAULTS["EXT_SOURCE_3"], min=0, max=1, step="any", placeholder="Opcional (NaN)")], md=4, className="mb-3"),
                     ]
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Consultas al buró (último año)"), dbc.Input(id="in-req-year", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_YEAR"], min=0, max=25, step=1)], md=6, className="mb-2"),
-                        dbc.Col([dbc.Label("Consultas al buró (último mes)"), dbc.Input(id="in-req-mon", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_MON"], min=0, max=15, step=1)], md=6, className="mb-2"),
+                        dbc.Col([dbc.Label("Consultas al buró (último año)"), dbc.Input(id="in-req-year", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_YEAR"], min=0, step=1)], md=6, className="mb-2"),
+                        dbc.Col([dbc.Label("Consultas al buró (último mes)"), dbc.Input(id="in-req-mon", type="number", value=DEFAULTS["AMT_REQ_CREDIT_BUREAU_MON"], min=0, step=1)], md=6, className="mb-2"),
                     ]
                 ),
             ],
@@ -310,15 +309,15 @@ app.layout = html.Div(
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Edad (años)"), dbc.Input(id="in-age", type="number", value=DEFAULTS["AGE_YEARS"], min=18, max=80, step=1)], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Antigüedad laboral (años)"), dbc.Input(id="in-emp", type="number", value=DEFAULTS["YEARS_EMPLOYED"], min=0, max=50, step=1)], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Número de hijos"), dbc.Input(id="in-children", type="number", value=DEFAULTS["CNT_CHILDREN"], min=0, max=10, step=1)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Edad (años)"), dbc.Input(id="in-age", type="number", value=DEFAULTS["AGE_YEARS"], min=18, step="any")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Antigüedad laboral (años)"), dbc.Input(id="in-emp", type="number", value=DEFAULTS["YEARS_EMPLOYED"], min=0, step="any")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Número de hijos"), dbc.Input(id="in-children", type="number", value=DEFAULTS["CNT_CHILDREN"], min=0, step=1)], md=4, className="mb-3"),
                     ]
                 ),
                 dbc.Row(
                     [
-                        dbc.Col([dbc.Label("Años desde la última emisión del DNI"), dbc.Input(id="in-id-pub", type="number", value=DEFAULTS["YEARS_ID_PUBLISH"], min=0, max=25, step=1)], md=4, className="mb-3"),
-                        dbc.Col([dbc.Label("Años desde el último cambio de móvil"), dbc.Input(id="in-phone", type="number", value=DEFAULTS["YEARS_LAST_PHONE_CHANGE"], min=0, max=15, step=1)], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Años desde emisión del DNI"), dbc.Input(id="in-id-pub", type="number", value=DEFAULTS["YEARS_ID_PUBLISH"], min=0, step="any")], md=4, className="mb-3"),
+                        dbc.Col([dbc.Label("Años desde cambio de móvil"), dbc.Input(id="in-phone", type="number", value=DEFAULTS["YEARS_LAST_PHONE_CHANGE"], min=0, step="any")], md=4, className="mb-3"),
                         dbc.Col(
                             [
                                 dbc.Label("Rating de zona (1 mejor - 3 peor)"),
@@ -395,7 +394,7 @@ app.layout = html.Div(
         # BLOQUE DE RESULTADOS (oculto hasta pulsar el botón; aparece justo debajo)
         dcc.Loading(
             type="dot",
-            color="#2563EB",
+            color="#1D4ED8",
             children=html.Section(
                 id="results-section",
                 className="results-wrapper",
@@ -508,7 +507,6 @@ def evaluate_applicant(
     age, emp, children, id_pub, phone, region, emp_anom, reg_diff,
     education, family, housing, occupation,
 ):
-    # Mantiene los resultados ocultos hasta que el usuario pulse el botón por primera vez
     if not n_clicks:
         return ({"display": "none"}, no_update, no_update, no_update, no_update, no_update, no_update)
 
